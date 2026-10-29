@@ -306,11 +306,11 @@ that field.
 
 ## Tests
 
-223 tests across eight files, all offline (in-memory SQLite, no real log
+225 tests across eight files, all offline (in-memory SQLite, no real log
 needed): `test_advisor.py` (29), `test_math_worked_example.py` (7),
 `test_db.py` (16), `test_session_templates.py` (47),
 `test_user_config.py` (5), `test_webapp.py` (100),
-`test_llm_logging.py` (16: the note → pre-filled form → logged/skipped
+`test_llm_logging.py` (18: the note → pre-filled form → logged/skipped
 flow, edit detection, privacy of parse runs, the daily cap, photos, invite
 code, admin access, the secret-key check, and the parser schema staying
 within the structured-outputs subset; the model itself is mocked) and
@@ -724,8 +724,13 @@ exactly as drafted; `/admin/export.json` is the evaluation set. A per-user
 daily cap (`TRAINING_PARSES_PER_DAY`, default 40) bounds API spend.
 Without `ANTHROPIC_API_KEY` (or with `TRAINING_PARSER=off`) the note box
 simply isn't shown. `scripts/check_parser.py` sends sample notes to the
-real model - **not yet run against the live API** (no key was available
-when it was written); the request shape is covered by a mocked test only.
+real model. **Its first live run failed**: the API refused the original
+schema with "Schema is too complex" (about 25 optional fields; the cap is
+24 optional and 16 union-typed fields per request, and the grammar
+compiles under a 180 s timeout). The schema now has every field required
+and no unions - `""` means not stated, numbers are strings - and a
+refused schema falls back to plain JSON parsed leniently (prompt version
+2). That version has not yet been run against the live API.
 
 Open questions it raised, not decided:
 

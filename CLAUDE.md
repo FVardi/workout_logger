@@ -193,10 +193,16 @@ Things that will otherwise be got wrong:
   checked against `admissible_styles` afterwards (falling back to the
   form's usual default, with a note), because the structured-outputs
   schema can't express per-exercise enums.
-- **The parser's schema must stay within the structured-outputs subset**
-  (no numeric bounds, no oneOf/if-then, `additionalProperties: false` on
-  every object). `test_schema_stays_within_structured_outputs_subset` pins
-  it; the API rejects anything else with a 400.
+- **The parser's schema must stay within the structured-outputs subset
+  and under its size caps**: no numeric bounds, no oneOf/if-then,
+  `additionalProperties: false` on every object, and - since the first
+  live run was refused with "Schema is too complex" - **every field
+  required and no unions** (the API allows at most 24 optional and 16
+  union-typed fields per request). Unstated values are `""`, numbers travel
+  as strings. `test_schema_stays_within_structured_outputs_subset` pins
+  all of it. If the API still refuses a schema, `_anthropic_parse` retries
+  without one and parses the JSON leniently; the run's model name then
+  ends in "(no schema)", visible on `/admin`.
 - **`parse_runs`/`parse_outcomes` are evaluation data, not log.** Nothing
   in scoring reads them. `edited` compares the form as pre-filled with the
   form as submitted (`parse_entry.comparable`).

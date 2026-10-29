@@ -257,12 +257,41 @@ def _walk(node):
 
 
 def test_schema_stays_within_structured_outputs_subset():
+    """The API refuses schemas outside its subset, and caps grammar size: at
+    most 24 optional fields and 16 union-typed fields per request ("Schema
+    is too complex"). The first live run hit that cap, so this pins zero of
+    each rather than staying just under the limits."""
     schema = parse_entry.llm_schema(list(DICT.exercises), DICT.styles)
-    for key, value in _walk(schema):
+    for key, value in [("root", schema), *_walk(schema)]:
         assert key not in UNSUPPORTED
+        assert key != "anyOf", "no unions"
         if isinstance(value, dict) and value.get("type") == "object":
             assert value.get("additionalProperties") is False
+            assert set(value["required"]) == set(value["properties"]), "no optional fields"
+        if isinstance(value, dict) and isinstance(value.get("type"), list):
+            raise AssertionError("no type arrays (they count as unions)")
     assert "zercher" not in json.dumps(schema)
+
+
+def test_empty_strings_mean_not_stated():
+    """The shape the schema forces: every field present, "" when unstated,
+    numbers as strings."""
+    piece = {"template": "amrap", "exercise_id": "", "unresolved_name": "", "style": "", "scheme": "",
+             "sets": [], "rounds": "", "time_cap_minutes": "15", "rep_scheme": "", "ladder_rounds": "",
+             "ladder_every_minutes": "", "total_minutes": "", "every_minutes": "",
+             "rounds_completed": "6", "partial_reps": "", "result_time": "",
+             "movements": [
+                 {"exercise_id": "kb_swing", "unresolved_name": "", "style": "hhr", "amount": "15",
+                  "unit": "reps", "load": "24"},
+                 {"exercise_id": "", "unresolved_name": "sandbag over shoulder", "style": "light",
+                  "amount": "5", "unit": "reps", "load": "heavy"},
+             ]}
+    p = parse_entry.draft_to_prefill(piece, DICT, default_style, "2026-10-29")
+    assert p.fields["time_cap_minutes"] == "15" and p.fields["rounds_completed"] == "6"
+    assert "partial_reps" not in p.fields
+    assert p.fields["m0_load"] == "24" and p.fields["m1_load"] == ""      # "heavy" isn't a number
+    assert p.unknown == {"m1": "sandbag over shoulder"}
+    assert not p.notes                                                    # "" style isn't a bad proposal
 
 
 def test_prompt_lists_every_exercise_with_its_styles():
@@ -270,6 +299,29 @@ def test_prompt_lists_every_exercise_with_its_styles():
     for ex in DICT.exercises.values():
         assert f"- {ex.id}: {ex.name}" in prompt
     assert "styles: heavy, hhr" in prompt
+
+
+def test_falls_back_to_plain_json_when_the_schema_is_refused(monkeypatch):
+    anthropic = pytest.importorskip("anthropic")
+    import httpx
+    from types import SimpleNamespace
+    calls = []
+
+    class Messages:
+        def create(self, **kw):
+            calls.append(kw)
+            if "output_config" in kw:
+                response = httpx.Response(400, request=httpx.Request("POST", "https://api.anthropic.com"))
+                raise anthropic.BadRequestError("Schema is too complex for compilation.", response=response,
+                                                body={"type": "error"})
+            return SimpleNamespace(stop_reason="end_turn", usage=None,
+                                   content=[SimpleNamespace(type="text", text="```json\n" + json.dumps(DRAFT) + "\n```")])
+
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: SimpleNamespace(messages=Messages()))
+    result = parse_entry._anthropic_parse("note", None, DICT, date(2026, 10, 29))
+    assert result.ok and result.model.endswith("(no schema)")
+    assert len(calls) == 2 and "output_config" not in calls[1]
+    assert "Respond with only the JSON object" in calls[1]["system"]
 
 
 def test_anthropic_request_shape(monkeypatch):
@@ -284,7 +336,7 @@ def test_anthropic_request_shape(monkeypatch):
                 stop_reason="end_turn", usage=SimpleNamespace(input_tokens=900, output_tokens=200),
                 content=[SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text=json.dumps(DRAFT))])
 
-    monkeypatch.setattr(anthropic, "Anthropic", lambda: SimpleNamespace(messages=Messages()))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: SimpleNamespace(messages=Messages()))
     result = parse_entry._anthropic_parse("note", (b"png", "image/png"), DICT, date(2026, 10, 29))
     assert result.ok and result.draft["pieces"][0]["exercise_id"] == "back_squat"
     assert seen["model"] == "claude-haiku-5-5"

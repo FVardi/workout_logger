@@ -32,11 +32,14 @@ import time
 from dataclasses import dataclass, field
 from datetime import date
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 TEMPLATES = ("strength", "rounds", "ladder", "emom", "amrap")
+# A web request waiting on the model shouldn't hang indefinitely; a note
+# normally takes a few seconds.
+REQUEST_TIMEOUT_S = 90
 UNITS = ("reps", "m", "s")
 
 
@@ -54,64 +57,39 @@ def backend() -> str | None:
 # --- What the model is asked to produce -------------------------------------------
 
 def llm_schema(exercise_ids: list[str], styles: tuple[str, ...]) -> dict:
-    """JSON schema for structured outputs. Kept within the subset the API
-    accepts (no numeric bounds, no oneOf/if-then, additionalProperties false
-    on every object), so checks like "admissible style for this exercise"
-    happen afterwards in `draft_to_prefill`."""
-    exercise = {"type": "string", "enum": sorted(exercise_ids)}
-    style = {"type": "string", "enum": list(styles)}
-    num = {"type": "number"}
-    integer = {"type": "integer"}
-    movement = {
-        "type": "object", "additionalProperties": False,
-        "required": ["style"],
-        "properties": {
-            "exercise_id": exercise,
-            "unresolved_name": {"type": "string"},
-            "style": style,
-            "amount": num,
-            "unit": {"type": "string", "enum": list(UNITS)},
-            "load": num,
-        },
-    }
-    strength_set = {
-        "type": "object", "additionalProperties": False, "required": ["reps"],
-        "properties": {"reps": integer, "load": num},
-    }
-    piece = {
-        "type": "object", "additionalProperties": False,
-        "required": ["template"],
-        "properties": {
-            "template": {"type": "string", "enum": list(TEMPLATES)},
-            # strength
-            "exercise_id": exercise,
-            "unresolved_name": {"type": "string"},
-            "style": style,
-            "scheme": {"type": "string"},
-            "sets": {"type": "array", "items": strength_set},
-            # rounds / ladder / emom / amrap
-            "movements": {"type": "array", "items": movement},
-            "rounds": integer,
-            "time_cap_minutes": integer,
-            "rep_scheme": {"type": "string"},
-            "ladder_rounds": integer,
-            "ladder_every_minutes": integer,
-            "total_minutes": integer,
-            "every_minutes": integer,
-            "rounds_completed": integer,
-            "partial_reps": integer,
-            "result_time": {"type": "string"},
-        },
-    }
-    return {
-        "type": "object", "additionalProperties": False,
-        "required": ["pieces", "uncertain"],
-        "properties": {
-            "date": {"anyOf": [{"type": "string", "format": "date"}, {"type": "null"}]},
-            "pieces": {"type": "array", "items": piece},
-            "uncertain": {"type": "array", "items": {"type": "string"}},
-        },
-    }
+    """JSON schema for structured outputs.
+
+    The API compiles the schema into a grammar and caps its size: at most
+    24 optional fields and 16 union-typed fields per request, and anything
+    whose grammar is still too large is refused ("Schema is too complex").
+    So every field here is **required** and there are **no unions**: a
+    value that isn't stated is the empty string, a list that doesn't apply
+    is empty, and numbers travel as strings ("24", "32.5"). draft_to_prefill
+    reads "" as "not stated". Checks the grammar can't express (admissible
+    style per exercise, number formats) happen afterwards.
+    """
+    exercise = {"type": "string", "enum": ["", *sorted(exercise_ids)]}
+    style = {"type": "string", "enum": ["", *styles]}
+    text = {"type": "string"}
+
+    def obj(**props):
+        return {"type": "object", "additionalProperties": False,
+                "required": list(props), "properties": props}
+
+    movement = obj(exercise_id=exercise, unresolved_name=text, style=style, amount=text,
+                   unit={"type": "string", "enum": list(UNITS)}, load=text)
+    strength_set = obj(reps=text, load=text)
+    piece = obj(
+        template={"type": "string", "enum": list(TEMPLATES)},
+        exercise_id=exercise, unresolved_name=text, style=style, scheme=text,
+        sets={"type": "array", "items": strength_set},
+        movements={"type": "array", "items": movement},
+        rounds=text, time_cap_minutes=text, rep_scheme=text, ladder_rounds=text,
+        ladder_every_minutes=text, total_minutes=text, every_minutes=text,
+        rounds_completed=text, partial_reps=text, result_time=text,
+    )
+    return obj(date=text, pieces={"type": "array", "items": piece},
+               uncertain={"type": "array", "items": text})
 
 
 def system_prompt(dictionary) -> str:
@@ -121,7 +99,9 @@ def system_prompt(dictionary) -> str:
     )
     return f"""You turn a training-log note (typed, dictated, or a photo of a whiteboard or notebook) into pieces for a logging form. Notes may be English or Danish, terse, abbreviated or misspelled.
 
-Record only what the person did. Never invent a number: if a load, rep count, round count or score isn't stated, leave the field out and add a short line to `uncertain`.
+Record only what the person did. Never invent a number: if a load, rep count, round count or score isn't stated, leave the field empty and add a short line to `uncertain`.
+
+FORMAT. Every field is always present. Use "" for anything not stated or not relevant to the piece's template, and [] for lists that don't apply (`sets` outside strength, `movements` in strength). Numbers are written as strings: "24", "32.5". For a strength piece, the movement goes in the piece's own exercise_id/unresolved_name/style; for other templates leave those three "".
 
 PIECES. A session can contain several pieces (e.g. strength work, then a workout). Each piece uses one template:
 - strength: one movement, one entry per set actually done. "5x5 @ 100" is five sets {{reps 5, load 100}}; a ramp "80, 90, 100 x5" is three sets. `scheme` is a short label like "5x5" when the note gives one.
@@ -144,9 +124,9 @@ STYLE, for every movement and strength piece, from the exercise's allowed styles
 - light: bodyweight or light work.
 If unsure, choose the more likely one and add a line to `uncertain`.
 
-EXERCISES. Use exercise_id from the dictionary below; match abbreviations (T2B = toes_to_bar, KBS = kb_swing, DU = double_unders, HSPU = hspu, C&J etc.). If nothing clearly matches - including a variant the dictionary doesn't have - use `unresolved_name` with the movement as written. Never substitute a similar exercise.
+EXERCISES. Use exercise_id from the dictionary below; match abbreviations (T2B = toes_to_bar, KBS = kb_swing, DU = double_unders, HSPU = hspu, C&J etc.). If nothing clearly matches - including a variant the dictionary doesn't have - set exercise_id "" and put the movement as written in `unresolved_name`. Never substitute a similar exercise. When exercise_id is set, unresolved_name is "".
 
-`date`: the training date (YYYY-MM-DD) if the note states one, else null.
+`date`: the training date (YYYY-MM-DD) if the note states one, else "".
 
 Dictionary:
 {rows}"""
@@ -176,7 +156,7 @@ def _fake_parse(text: str) -> ParseResult:
     """Stand-in for local development without an API key: an empty
     strength piece that keeps the note, so the flow can be clicked through."""
     return ParseResult(ok=True, model="fake", draft={
-        "date": None,
+        "date": "",
         "pieces": [{"template": "strength", "unresolved_name": text.strip()[:60] or "?", "style": "heavy",
                     "sets": [{"reps": 5}]}],
         "uncertain": ["No parser configured (TRAINING_PARSER=fake): fill in the form by hand."],
@@ -195,15 +175,25 @@ def _anthropic_parse(text: str, image: tuple[bytes, str] | None, dictionary, tod
     content.append({"type": "text", "text":
                     f"Today is {today.isoformat()}.\n\n<note>\n{text.strip() or '(see the image)'}\n</note>"})
     started = time.monotonic()
+    client = anthropic.Anthropic(timeout=REQUEST_TIMEOUT_S)
+    request = dict(model=model, max_tokens=16000, system=system_prompt(dictionary),
+                   messages=[{"role": "user", "content": content}])
+    schema = llm_schema(list(dictionary.exercises), dictionary.styles)
     try:
-        response = anthropic.Anthropic().messages.create(
-            model=model,
-            max_tokens=16000,
-            system=system_prompt(dictionary),
-            messages=[{"role": "user", "content": content}],
-            output_config={"format": {"type": "json_schema",
-                                      "schema": llm_schema(list(dictionary.exercises), dictionary.styles)}},
-        )
+        try:
+            response = client.messages.create(
+                **request, output_config={"format": {"type": "json_schema", "schema": schema}})
+        except anthropic.BadRequestError as exc:
+            if "schema" not in str(exc).lower():
+                raise
+            # The API refused the schema itself (its grammar limits move over
+            # time). Ask for the same JSON as plain text instead and parse it
+            # leniently, rather than failing every note until a deploy. The
+            # model name records that this happened, so /admin shows it.
+            model = f"{model} (no schema)"
+            request["system"] += ("\n\nRespond with only the JSON object, no other text. "
+                                  "Its shape: " + json.dumps(schema))
+            response = client.messages.create(**request)
     except anthropic.APIError as exc:
         return ParseResult(ok=False, error=f"{type(exc).__name__}: {exc}", model=model,
                            latency_ms=int((time.monotonic() - started) * 1000))
@@ -215,8 +205,11 @@ def _anthropic_parse(text: str, image: tuple[bytes, str] | None, dictionary, tod
     texts = [b.text for b in response.content if getattr(b, "type", None) == "text"]
     if response.stop_reason == "max_tokens" or not texts:
         return ParseResult(ok=False, error=f"No complete answer (stop_reason={response.stop_reason}).", **meta)
+    raw = "".join(texts).strip()
+    if not raw.startswith("{") and "{" in raw:      # the no-schema fallback may wrap it
+        raw = raw[raw.index("{"): raw.rindex("}") + 1]
     try:
-        draft = json.loads("".join(texts))
+        draft = json.loads(raw)
     except json.JSONDecodeError as exc:
         return ParseResult(ok=False, error=f"Model returned invalid JSON: {exc}", **meta)
     draft.setdefault("uncertain", [])
@@ -260,7 +253,10 @@ def _load(value) -> str:
     """Loads go into a step=0.5 input, so round to the nearest half kilo."""
     if value is None or value == "":
         return ""
-    return _num(round(float(value) * 2) / 2)
+    try:
+        return _num(round(float(value) * 2) / 2)
+    except (TypeError, ValueError):
+        return ""     # not a number ("heavy", "24kg"): leave the field for the person
 
 
 @dataclass
