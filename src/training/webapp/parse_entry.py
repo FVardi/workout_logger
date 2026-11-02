@@ -32,7 +32,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
 DEFAULT_MODEL = "claude-haiku-5-5"
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -99,7 +99,7 @@ def system_prompt(dictionary) -> str:
     )
     return f"""You turn a training-log note (typed, dictated, or a photo of a whiteboard or notebook) into pieces for a logging form. Notes may be English or Danish, terse, abbreviated or misspelled.
 
-Record only what the person did. Never invent a number: if a load, rep count, round count or score isn't stated, leave the field empty and add a short line to `uncertain`.
+Record only what the person did. Never invent a number: if a load, rep count, round count or score isn't stated, leave the field empty and add a short line to `uncertain`. `uncertain` is for things the person should check or fill in; don't add lines about a missing date, a missing result time, or how you read an ordinary abbreviation.
 
 FORMAT. Every field is always present. Use "" for anything not stated or not relevant to the piece's template, and [] for lists that don't apply (`sets` outside strength, `movements` in strength). Numbers are written as strings: "24", "32.5". For a strength piece, the movement goes in the piece's own exercise_id/unresolved_name/style; for other templates leave those three "".
 
@@ -111,8 +111,9 @@ PIECES. A session can contain several pieces (e.g. strength work, then a workout
 - amrap: `time_cap_minutes` is the AMRAP length; `rounds_completed` full rounds and `partial_reps` reps into the next round ("7+8" is 7 and 8).
 - `result_time` is how long the piece took, as "mm:ss" (a score of 9:42, or a run's duration). Only if stated.
 Heavy work done during a long run is two pieces: the run, and the heavy work.
+- Work measured in distance or time (runs, rows, carries, holds) is never a strength piece - strength sets only have reps. Use rounds: "4x40 m farmer's carry" is rounds "4" with one row of 40 m.
 
-MOVEMENT ROWS (rounds/ladder/emom/amrap): one row per movement per round, with `amount` + `unit`: reps, m (metres; convert km), or s (seconds). Rest between efforts is a row with exercise_id "rest", unit s. Calories have no unit here: put the calories in `amount` with unit reps and add a line to `uncertain` saying calories were logged as reps.
+MOVEMENT ROWS (rounds/ladder/emom/amrap) describe ONE round: list each movement once, in order, and put the number of rounds in `rounds`. Never write the rows out again for each round - "3 rounds: 15 cal bike, 12 KBS, 9 T2B" is three rows with rounds "3", not nine rows. (A movement that genuinely appears twice within one round, like "run 400 m, 10 burpees, run 400 m", keeps both rows.) Each row has `amount` + `unit`: reps, m (metres; convert km), or s (seconds). Rest between efforts is a row with exercise_id "rest", unit s. Calories have no unit here: put the calories in `amount` with unit reps and add a line to `uncertain` saying calories were logged as reps.
 
 LOADS are in kg, per implement (two 22.5 kg dumbbells is load 22.5). Convert pounds to kg rounded to 0.5 and say so in `uncertain`. Bodyweight movements have no load.
 
@@ -125,6 +126,7 @@ STYLE, for every movement and strength piece, from the exercise's allowed styles
 If unsure, choose the more likely one and add a line to `uncertain`.
 
 EXERCISES. Use exercise_id from the dictionary below; match abbreviations (T2B = toes_to_bar, KBS = kb_swing, DU = double_unders, HSPU = hspu, C&J etc.). If nothing clearly matches - including a variant the dictionary doesn't have - set exercise_id "" and put the movement as written in `unresolved_name`. Never substitute a similar exercise. When exercise_id is set, unresolved_name is "".
+Pull-ups: plain "pull-ups" (or butterfly/kipping) means kipping_pull_up; only "strict pull-ups" means strict_pull_up.
 
 `date`: the training date (YYYY-MM-DD) if the note states one, else "".
 
@@ -271,13 +273,47 @@ class Prefill:
         return {"template": self.template, "fields": self.fields, "unknown": self.unknown, "notes": self.notes}
 
 
+def _row_key(mv: dict) -> tuple:
+    return tuple(str(mv.get(k, "")).strip() for k in
+                 ("exercise_id", "unresolved_name", "style", "amount", "unit", "load"))
+
+
+def _collapse_unrolled_rounds(piece: dict, fields: dict, prefill: "Prefill") -> None:
+    """Undo a draft that wrote a rounds piece out round by round.
+
+    The first live run did exactly this: "3 RFT: bike, KBS, T2B" came back
+    as nine rows *and* rounds 3, which logs three times the work. If the
+    rows are k exact repeats of the first n, and `rounds` is k (or unstated,
+    or 1), the rows are one round repeated: keep one copy and set rounds to
+    k. Any other round count leaves the rows alone - a movement can
+    legitimately repeat within a round.
+    """
+    rows = piece.get("movements") or []
+    rounds = str(piece.get("rounds") or "").strip()
+    for n in range(1, len(rows) // 2 + 1):
+        if len(rows) % n:
+            continue
+        k = len(rows) // n
+        cycle = [_row_key(r) for r in rows[:n]]
+        if all(_row_key(r) == cycle[i % n] for i, r in enumerate(rows)):
+            if rounds in ("", "1", str(k)):
+                piece["movements"] = rows[:n]
+                fields["rounds"] = str(k)
+                prefill.notes.append(
+                    f"The note's rounds were written out one by one; logged as {k} rounds of "
+                    f"{n} movement{'s' if n > 1 else ''}.")
+            return
+
+
 def draft_to_prefill(piece: dict, dictionary, default_style, on_date: str) -> Prefill:
-    """Map one draft piece onto log_session.html's field names.
+    """Map one draft piece onto log_session.html's field names. Does not
+    modify `piece`.
 
     `default_style(exercise_id)` is the form's own default (the only
     admissible style, or the one last logged), used when the draft's style
     proposal isn't admissible for that exercise.
     """
+    piece = dict(piece)   # _collapse_unrolled_rounds replaces its movements
     template = piece.get("template") if piece.get("template") in TEMPLATES else "rounds"
     fields: dict[str, str] = {"template": template, "date": on_date,
                               "result_time": (piece.get("result_time") or "").strip()}
@@ -311,6 +347,9 @@ def draft_to_prefill(piece: dict, dictionary, default_style, on_date: str) -> Pr
             fields[f"s{i}_reps"] = _num(s.get("reps"))
             fields[f"s{i}_load"] = _load(s.get("load"))
         return prefill
+
+    if template == "rounds":
+        _collapse_unrolled_rounds(piece, fields, prefill)
 
     with_amount = template != "ladder"
     previous_style = ""

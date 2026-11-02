@@ -306,11 +306,11 @@ that field.
 
 ## Tests
 
-225 tests across eight files, all offline (in-memory SQLite, no real log
+228 tests across eight files, all offline (in-memory SQLite, no real log
 needed): `test_advisor.py` (29), `test_math_worked_example.py` (7),
 `test_db.py` (16), `test_session_templates.py` (47),
 `test_user_config.py` (5), `test_webapp.py` (100),
-`test_llm_logging.py` (18: the note → pre-filled form → logged/skipped
+`test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
 flow, edit detection, privacy of parse runs, the daily cap, photos, invite
 code, admin access, the secret-key check, and the parser schema staying
 within the structured-outputs subset; the model itself is mocked) and
@@ -730,7 +730,23 @@ schema with "Schema is too complex" (about 25 optional fields; the cap is
 compiles under a 180 s timeout). The schema now has every field required
 and no unions - `""` means not stated, numbers are strings - and a
 refused schema falls back to plain JSON parsed leniently (prompt version
-2). That version has not yet been run against the live API.
+2). Version 2 then ran against the live API (`check_parser.py`, 7 notes,
+2026-11-02): 4-8 s and about 4,300 input / 600-1,500 output tokens per
+note, roughly $0.001 each on Haiku. Five of seven read correctly. Two
+problems, both fixed in prompt version 3:
+
+- **"3 RFT" was written out round by round** - nine rows *and* rounds 3,
+  which would have logged triple the volume. The prompt now says rows
+  describe one round, and `_collapse_unrolled_rounds` folds exact
+  repeats back as a safeguard.
+- **"4x40 m zercher carries" became a strength piece with 40 in reps.**
+  Distance and time work now goes to rounds with metres/seconds.
+
+Also from that run: plain "pull-ups" was left unresolved because the
+dictionary has both strict and kipping. Decided with the user: plain
+"pull-ups" means `kipping_pull_up`, only "strict" means `strict_pull_up`.
+And "check these" no longer lists a missing date or result time. Version 3
+has not been run against the live API yet.
 
 Open questions it raised, not decided:
 

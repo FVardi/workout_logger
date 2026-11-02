@@ -188,7 +188,15 @@ Things that will otherwise be got wrong:
   not in `exercises.json` comes back as `unresolved_name`, the row is left
   blank, and the name is counted on `/admin`. That's the evidence for the
   "add exercises on contact with real logging" rule above - a parser that
-  quietly substituted would hide exactly that signal.
+  quietly substituted would hide exactly that signal. The one deliberate
+  alias: plain "pull-ups" means `kipping_pull_up` (user's call - in a
+  CrossFit note it means any style, usually kipping/butterfly); only
+  "strict" maps to `strict_pull_up`.
+- **Rounds rows describe one round.** The first live run wrote a 3-round
+  piece out as nine rows *and* rounds 3 (triple the volume).
+  `_collapse_unrolled_rounds` folds exact k-fold repeats back to one round
+  when `rounds` is k, 1 or blank; any other count leaves the rows alone,
+  because a movement can legitimately repeat within a round.
 - **A parsed style is a pre-select, like the load-based guess.** It's
   checked against `admissible_styles` afterwards (falling back to the
   form's usual default, with a note), because the structured-outputs

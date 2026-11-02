@@ -343,3 +343,41 @@ def test_anthropic_request_shape(monkeypatch):
     assert seen["output_config"]["format"]["type"] == "json_schema"
     assert seen["messages"][0]["content"][0]["type"] == "image"
     assert "2026-10-29" in seen["messages"][0]["content"][1]["text"]
+
+
+# --- from the first live run (scripts/check_parser.py, 2026-11-02) -------------------
+
+def _row(ex, amount, unit="reps", style="light", load=""):
+    return {"exercise_id": ex, "unresolved_name": "", "style": style, "amount": amount, "unit": unit, "load": load}
+
+
+def test_unrolled_rounds_collapse_to_one_round():
+    """Haiku returned "3 RFT: bike, KBS, T2B" as nine rows with rounds 3."""
+    one = [_row("biking", "15"), _row("kb_swing", "12", style="hhr", load="24"), _row("toes_to_bar", "9")]
+    piece = {"template": "rounds", "rounds": "3", "movements": one * 3}
+    p = parse_entry.draft_to_prefill(piece, DICT, default_style, "2026-11-02")
+    assert p.fields["rounds"] == "3"
+    assert "m2_exercise_id" in p.fields and "m3_exercise_id" not in p.fields
+    assert any("written out one by one" in n for n in p.notes)
+    assert len(piece["movements"]) == 9                      # the draft itself is untouched
+    p = parse_entry.draft_to_prefill({**piece, "rounds": ""}, DICT, default_style, "2026-11-02")
+    assert p.fields["rounds"] == "3"
+
+
+def test_a_movement_repeated_within_a_round_is_kept():
+    rows = [_row("running", "400", "m"), _row("burpee", "10"), _row("running", "400", "m")]
+    p = parse_entry.draft_to_prefill({"template": "rounds", "rounds": "3", "movements": rows},
+                                     DICT, default_style, "2026-11-02")
+    assert p.fields["m2_exercise_id"] == "running" and not p.notes
+    # repeats that don't match the round count are left alone too
+    rows = [_row("burpee", "10"), _row("air_squat", "20")] * 2
+    p = parse_entry.draft_to_prefill({"template": "rounds", "rounds": "5", "movements": rows},
+                                     DICT, default_style, "2026-11-02")
+    assert p.fields["rounds"] == "5" and "m3_exercise_id" in p.fields
+
+
+def test_prompt_rules_from_the_first_live_run():
+    prompt = parse_entry.system_prompt(DICT)
+    assert "describe ONE round" in prompt
+    assert "plain \"pull-ups\"" in prompt and "kipping_pull_up" in prompt
+    assert "never a strength piece" in prompt
