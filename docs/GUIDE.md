@@ -154,12 +154,11 @@ hard piece, a long mixed session, or interspersed through easy riding.
 
 ## The authored matrix
 
-**E — exercise → pattern weights.** Each weight says how much the
-movement asks of that pattern, 0 to 1, judged on its own: 1 is as much as a
-movement dedicated to it. Deliberately fuzzy. Rows don't have to sum to 1: a
-thruster is 0.8 squat and 0.8 push, because it is hard on both. (Until
-2027-01-01 rows split one unit between patterns, which kept volume totals
-consistent but made a thruster look half as useful as a squat.)
+**E — exercise → pattern weights.** 1 for the movement's main pattern, 0.5
+for each secondary one. A thruster is 1 squat and 0.5 push; a power snatch
+1 hinge and 0.5 push, with no squat because it is caught above parallel.
+Crude on purpose: it asks one easy question per movement instead of a
+decimal per pattern. Rows don't sum to 1.
 
 **The governing rule for what goes in `E`.** `E[pattern]` means genuine
 adaptation-specific transfer: would doing more of this exercise measurably
@@ -287,9 +286,10 @@ scores `+∞`, not a large finite number: there's no principled reason
 "never quantified" should rank below "quantified and very bad."
 
 **Reversal: the same-pattern-repeat penalty is gone from the score
-entirely.** `score[p,s] = −log(ewma[p,s] / k)` is now the whole formula —
-nothing added or subtracted afterward. A pattern already used earlier in
-the session is no longer scored around; it's excluded outright before
+entirely.** `score[p,s] = −log(ewma[p,s] / k)` is the
+coverage score; the only thing subtracted from it is recovery (see above).
+The main pattern of a movement already used earlier in the session is
+excluded outright before
 scoring ever runs, categorically, at the candidate-list stage — see
 "Rules" below. The old `1.1` coefficient (`SAME_PATTERN_REPEAT_COEF`) is
 retired along with the mechanism it modulated, the same way `γ`, the

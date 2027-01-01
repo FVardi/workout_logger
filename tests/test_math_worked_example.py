@@ -44,11 +44,11 @@ def test_the_example_has_sixteen_sets(sets):
 def test_ewma_and_score_per_trained_cell(dictionary, sets):
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     expected = {
-        ("push", "heavy"): (0.1958, 2.3237),
-        ("push", "hhr"): (0.5597, 1.2734),
-        ("squat", "hhr"): (0.5597, 1.2734),
+        ("push", "heavy"): (0.1224, 2.7937),
+        ("push", "hhr"): (0.3498, 1.7434),
+        ("squat", "hhr"): (0.6997, 1.0503),
         ("squat", "light"): (0.7788, 0.9431),
-        ("squat", "heavy"): (1.3708, 0.3777),
+        ("squat", "heavy"): (1.4198, 0.3427),
     }
     for cell, (m, sigma) in expected.items():
         assert stats.cell_ewma[cell] == pytest.approx(m, abs=5e-5), cell
@@ -62,7 +62,7 @@ def test_squat_heavy_by_hand(dictionary, sets):
     """The one cell the document computes term by term."""
     tau = advisor.tau_cell("squat", "heavy")
     assert tau == pytest.approx(14.0)
-    by_hand = math.exp(-14 / tau) + 0.4 * math.exp(-10 / tau) + math.exp(-3 / tau)
+    by_hand = math.exp(-14 / tau) + 0.5 * math.exp(-10 / tau) + math.exp(-3 / tau)
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     assert stats.cell_ewma[("squat", "heavy")] == pytest.approx(by_hand)
 
@@ -70,7 +70,7 @@ def test_squat_heavy_by_hand(dictionary, sets):
 def test_recovery(dictionary, sets):
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     assert stats.pattern_recovery == {
-        "squat": pytest.approx(0.4748, abs=5e-5), "push": pytest.approx(0.0250, abs=5e-5)}
+        "squat": pytest.approx(0.4810, abs=5e-5), "push": pytest.approx(0.0156, abs=5e-5)}
 
 
 def test_advise_heavy(dictionary, sets):
@@ -79,8 +79,8 @@ def test_advise_heavy(dictionary, sets):
     assert got == [
         ("hinge", "power_clean", math.inf),
         ("pull", "strict_pull_up", math.inf),
-        ("push", "strict_press", 2.2987),
-        ("squat", "front_squat", -0.0970),
+        ("push", "strict_press", 2.7781),
+        ("squat", "front_squat", -0.1384),
     ]
 
 

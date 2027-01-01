@@ -309,7 +309,7 @@ def test_unilateral_exposures_are_no_longer_tracked_in_log_stats(dictionary, con
 
 
 def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
-    assert dictionary.version == 15
+    assert dictionary.version == 16
     # 31 real movements plus `rest`, which carries an empty E so it's never
     # suggested and contributes no exposure - see test below. Was 19+rest
     # after the v10 prune; ten dumbbell/kettlebell/gymnastics movements were
@@ -609,13 +609,57 @@ def test_a_movement_is_held_back_by_every_pattern_it_loads(dictionary, conn, use
     assert advisor.movement_recovery(stats, thruster, "push") == pytest.approx(1)
 
 
-def test_contributions_need_not_sum_to_one(dictionary):
-    """Each weight says how hard the movement is on that pattern by itself:
-    0 to 1, where 1 is as good as a movement dedicated to it.
-    """
+def test_contributions_are_one_main_pattern_and_half_for_the_rest(dictionary):
     for ex in dictionary.exercises.values():
-        assert all(0 < w <= 1 for w in ex.E.values()), ex.id
-    assert sum(dictionary.exercises["thruster"].E.values()) > 1
+        if ex.E:
+            assert sorted(ex.E.values(), reverse=True) == [1] + [0.5] * (len(ex.E) - 1), ex.id
+            assert ex.E[ex.main_pattern] == 1
+
+
+def test_power_lifts_do_not_count_as_squats(dictionary):
+    """They are caught above parallel. A squat snatch or clean would."""
+    for exercise_id in ("power_clean", "power_snatch"):
+        assert "squat" not in dictionary.exercises[exercise_id].E
+
+
+def test_only_the_main_pattern_blocks_the_rest_of_the_session(dictionary, conn, user_id):
+    today = date(2026, 1, 15)
+    _hinge_history_on_target(conn, user_id, dictionary, today)
+    for d in range(3, 200, 7):
+        log_heavy_set(conn, user_id, today - timedelta(days=d), "strict_press", dictionary.version)
+        log_light_set(conn, user_id, today - timedelta(days=d), "push_up", dictionary.version)
+    sets = db.fetch_sets(conn, user_id)
+    scores = lambda chosen: {(c.pattern, c.style): c.score
+                             for c in advisor.advise(dictionary, sets, today, "workout", chosen=chosen)}
+    before, after = scores([]), scores(["thruster"])
+    assert not any(pattern == "squat" for pattern, _ in after)
+    # Push stays, lowered at once by the thruster's half contribution.
+    assert before["push", "light"] - after["push", "light"] == pytest.approx(0.5)
+    assert before["hinge", "light"] == after["hinge", "light"]
+
+
+def test_a_used_main_pattern_does_not_return_as_a_secondary_suggestion(dictionary, conn, user_id):
+    """After back squats, push shouldn't be filled with a thruster."""
+    today = date(2026, 1, 15)
+    for exercise_id in ("strict_press", "bench_press", "hspu", "power_snatch"):
+        log_heavy_set(conn, user_id, today - timedelta(days=9), exercise_id, dictionary.version)
+    sets = db.fetch_sets(conn, user_id)
+    pick = lambda chosen: next(c.exercise for c in advisor.advise(dictionary, sets, today, "heavy", chosen=chosen)
+                               if c.pattern == "push")
+    assert pick([]).main_pattern == "squat"  # never done, so it goes first
+    assert pick(["back_squat"]).main_pattern != "squat"
+
+
+def test_something_logged_today_is_not_counted_twice_when_also_chosen(dictionary, conn, user_id):
+    """The Today page passes today's logged movements as `chosen` too."""
+    today = date(2026, 1, 15)
+    for days in (0, 9):
+        log_heavy_set(conn, user_id, today - timedelta(days=days), "strict_press", dictionary.version)
+    log_heavy_set(conn, user_id, today, "thruster", dictionary.version)
+    sets = db.fetch_sets(conn, user_id)
+    plain = advisor.build_log_stats(dictionary, sets, today).pattern_recovery["push"]
+    got = [c for c in advisor.advise(dictionary, sets, today, "heavy", chosen=["thruster"]) if c.pattern == "push"]
+    assert got[0].reasoning["recovery"] == pytest.approx(plain)
 
 
 def test_light_implement_snatches_are_hinge_only(dictionary):

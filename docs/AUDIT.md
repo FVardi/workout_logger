@@ -28,8 +28,9 @@ Preserved in git history, not reproduced here.
   to once/week. Chosen directly, not derived from a formula — still a
   free choice, just a different one. Revisit the same way if it stops
   feeling right once real logs exist.
-- **Multi-pattern `E` rows** (six movements, dictionary v13) — free
-  choices, proposed by Claude when the sum-to-one rule was dropped.
+- **`E`: 1 main, 0.5 secondary** (dictionary v16) — the user's scheme. Which
+  pattern is main is a judgment: least clear for devils_press (hinge) and
+  man_maker (push).
 - **`RECOVERY_HALF_LIFE`** (2 days, at strength 1) — free choice. Nine settings
   were compared in `scripts/simulate_workouts.py`; the differences between
   neighbours were small. The simulated trainee doesn't get tired, so the

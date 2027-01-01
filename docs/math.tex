@@ -38,7 +38,7 @@
 \title{The training advisor: a specification of \code{advisor.py}}
 \author{}
 \date{Describes \code{src/training/advisor.py} against exercise dictionary
-version~15: 33 movements, 16 cells. January 2027.}
+version~16: 33 movements, 16 cells. January 2027.}
 
 \begin{document}
 \maketitle
@@ -118,16 +118,16 @@ The dictionary (\code{exercises.json}) lists the set of
 Each movement $x$ carries two authored attributes:
 
 \begin{itemize}[nosep]
-\item a row of \textbf{pattern weights} $0 \le E_{x,p} \le 1$;
+\item a row of \textbf{pattern weights} $E_{x,p} \in \{0, \tfrac12, 1\}$;
 \item a set of \textbf{admissible styles} $A(x) \subseteq \Sty$.
 \end{itemize}
 
-Each weight is judged on its own: how much the movement asks of that
-pattern, where $1$ means as much as a movement dedicated to it. A row
-need not sum to $1$. A thruster is $0.8$ squat and $0.8$ push, because it
-is hard on both, so one thruster covers more in total than one back
-squat. This does not make it rank higher: cells are ranked one at a time,
-and a movement is never credited for what else it would cover. \code{rest} has an empty row ($E_{\mathrm{rest},p} =
+Every movement has exactly one \textbf{main pattern} $p^*(x)$ with weight
+$1$, and weight $\tfrac12$ for each secondary pattern. A thruster is mainly
+squat and secondarily push. This is deliberately crude. Rows do not sum to
+$1$, so a thruster covers more in total than a back squat, but it does not
+rank higher for it: cells are ranked one at a time, and a movement is never
+credited for what else it would cover. \code{rest} has an empty row ($E_{\mathrm{rest},p} =
 0$ for all $p$); it lets interval work be written as movement rows and
 contributes nothing.
 
@@ -430,11 +430,17 @@ movement.
 
 Let $Q$ be the movements already picked in the current session, and
 \[
-L(Q) = \{ p : E_{x,p} > 0 \text{ for some } x \in Q \}
+L(Q) = \{ p^*(x) : x \in Q \}
 \]
-the patterns they touch. Once a pattern is in $L(Q)$, \emph{no} cell of
+their main patterns. Once a pattern is in $L(Q)$, \emph{no} cell of
 that pattern is offered again in the session, at any style. This rule is
-categorical: it excludes cells, it does not lower their scores.
+categorical: it excludes cells, it does not lower their scores. A movement
+whose main pattern is in $L(Q)$ is also not offered for its secondary
+patterns, so back squats are not followed by thrusters as push work.
+
+Secondary patterns stay available. Each pick not yet logged counts toward
+recovery as if done today, raising $R_p$ by $E_{x,p}$: after a thruster,
+push is still offered, lowered by $\tfrac12$.
 
 %======================================================================
 \section{\texorpdfstring{\code{advise()}}{advise()}: ranking a session}\label{sec:advise}
@@ -448,9 +454,9 @@ $\pi_c$ from Section~\ref{sec:recovery}), sorted by priority, highest
 first. Among cells at $+\infty$, the smallest $R_p$ comes first. Remaining ties keep the order in which cells are listed:
 $\light$ before $\hhr$, then pattern alphabetically.
 
-Picking a movement does not change any score, since nothing has been
-logged yet; it only adds to $Q$ and so removes that movement's patterns
-from every later list. The ranking is greedy: it never looks ahead to
+Picking a movement does not change any score $\sigma_c$, since nothing has
+been logged yet. It removes its main pattern from every later list and
+lowers the priority of its secondary patterns. The ranking is greedy: it never looks ahead to
 what a pick forecloses, because the number of pieces is the human's
 choice. The Today page shows the result as three columns, $\heavy$,
 $\light$ and $\hhr$.
@@ -561,7 +567,7 @@ day & movement & style & logged as \\
 \end{center}
 
 \paragraph{Events and increments.} Sixteen sets collapse to four events.
-Back squat is $E = 1$ squat; thruster is $0.8$ squat and $0.8$ push; air
+Back squat is $E = 1$ squat; thruster is $1$ squat and $0.5$ push; air
 squat is $1$ squat. The increments are:
 
 \begin{center}
@@ -569,26 +575,26 @@ squat is $1$ squat. The increments are:
 \toprule
 cell & increments $(t_i, w_i)$ & $\tau$ \\
 \midrule
-squat/heavy & (1 Jan, 1), \;(5 Jan, 0.4), \;(12 Jan, 1) & 14 \\
-push/heavy  & (5 Jan, 0.4) & 14 \\
-squat/hhr   & (5 Jan, 0.8) & 28 \\
-push/hhr    & (5 Jan, 0.8) & 28 \\
+squat/heavy & (1 Jan, 1), \;(5 Jan, 0.5), \;(12 Jan, 1) & 14 \\
+push/heavy  & (5 Jan, 0.25) & 14 \\
+squat/hhr   & (5 Jan, 1) & 28 \\
+push/hhr    & (5 Jan, 0.5) & 28 \\
 squat/light & (8 Jan, 1) & 28 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The two $0.4$ increments to the heavy cells are the hhr credit:
-$\eta \times 0.8$ from the thruster.
+The thruster's increments to the heavy cells are the hhr credit: $\eta$
+times its weights, $0.5$ for squat and $0.25$ for push.
 
 \paragraph{EWMAs and scores.} For squat/heavy, the increments are 14, 10
 and 3 days old:
 \[
-m = 1 \cdot e^{-14/14} + 0.4\, e^{-10/14} + 1 \cdot e^{-3/14}
-= 0.3679 + 0.1958 + 0.8071 = 1.3708,
+m = 1 \cdot e^{-14/14} + 0.5\, e^{-10/14} + 1 \cdot e^{-3/14}
+= 0.3679 + 0.2448 + 0.8071 = 1.4198,
 \]
 \[
-\sigma = -\log(1.3708/2) = 0.3777.
+\sigma = -\log(1.4198/2) = 0.3427.
 \]
 The others follow in the same way:
 
@@ -597,11 +603,11 @@ The others follow in the same way:
 \toprule
 cell & $m$ & $\sigma$ \\
 \midrule
-push/heavy  & 0.1958 & 2.3237 \\
-squat/hhr   & 0.5597 & 1.2734 \\
-push/hhr    & 0.5597 & 1.2734 \\
+push/heavy  & 0.1224 & 2.7937 \\
+squat/hhr   & 0.6997 & 1.0503 \\
+push/hhr    & 0.3498 & 1.7434 \\
 squat/light & 0.7788 & 0.9431 \\
-squat/heavy & 1.3708 & 0.3777 \\
+squat/heavy & 1.4198 & 0.3427 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -609,14 +615,14 @@ squat/heavy & 1.3708 & 0.3777 \\
 The other 11 cells have never been trained and score $+\infty$.
 
 \paragraph{Recovery.} Squat was trained heavy 14 and 3 days ago, at
-$\hhr$ with weight $0.8$ 10 days ago, and light 7 days ago:
+$\hhr$ with weight $1$ 10 days ago, and light 7 days ago:
 \[
-R_{\mathrm{squat}} = 2^{-7} + 0.8 \cdot 2^{-5} + 2^{-3.5} + 2^{-1.5}
-= 0.4748, \qquad R_{\mathrm{push}} = 0.8 \cdot 2^{-5} = 0.0250.
+R_{\mathrm{squat}} = 2^{-7} + 2^{-5} + 2^{-3.5} + 2^{-1.5}
+= 0.4810, \qquad R_{\mathrm{push}} = 0.5 \cdot 2^{-5} = 0.0156.
 \]
-Squat/heavy's priority is therefore $0.3777 - 0.4748 = -0.0970$.
+Squat/heavy's priority is therefore $0.3427 - 0.4810 = -0.1384$.
 
-Squat/heavy reads $0.38$ behind even though back squats came twice in two
+Squat/heavy reads $0.34$ behind even though back squats came twice in two
 weeks, which is the target of once a week. The log starts on
 1 January, so the EWMA started from zero two weeks ago; it has not yet
 accumulated the history a steady trainee would have. See
@@ -632,8 +638,8 @@ cell & suggested movement & score \\
 \midrule
 hinge/heavy & power clean    & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
-push/heavy  & strict press   & 2.2987 \\
-squat/heavy & front squat    & $-0.0970$ \\
+push/heavy  & strict press   & 2.7781 \\
+squat/heavy & front squat    & $-0.1384$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -643,7 +649,8 @@ been logged, so it is the stalest eligible squat movement.
 
 \paragraph{The session rule.} After picking deadlift,
 \code{advise(workout)} no longer offers hinge/$\light$ or hinge/$\hhr$:
-hinge is in $L(Q)$. Every other workout cell is unchanged.
+hinge is in $L(Q)$. Every other workout cell is unchanged, because deadlift
+has no secondary patterns.
 
 \paragraph{\code{recommend()}.} At least half of each style's cells are
 untrained, so $M_\light = M_\heavy = M_\hhr = +\infty$, and the verdict is

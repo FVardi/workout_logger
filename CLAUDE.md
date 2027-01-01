@@ -65,14 +65,13 @@ Things that will otherwise be got wrong:
   grows without bound on its own, but nothing guarantees it surfaces by a
   specific day. This is a deliberate, unvalidated bet (not an
   ablation-backed cut) — see `docs/AUDIT.md`.
-- **The same-pattern-repeat rule is categorical, not scored.**
-  `SAME_PATTERN_REPEAT_COEF` is gone; `score_cell()` no longer takes a
-  `chosen` argument or computes any penalty. Instead `candidate_cells()`
-  excludes a pattern outright once it's been used earlier in the session,
-  at every style (not just `hhr`, which is what the rule used to be
-  limited to). This is a within-*session* hard rule about variety, a
-  different thing from the cross-*session* overdue clock in the bullet
-  above — don't conflate the two when someone says "no hard override."
+- **The same-pattern-repeat rule is categorical, not scored, and only the
+  main pattern counts.** `candidate_cells()` excludes the main pattern of
+  anything already used this session, at every style, and a movement whose
+  main pattern is used isn't offered for its secondary ones either.
+  Secondary patterns stay available, lowered by recovery as soon as the
+  movement is picked. This is about one session; spacing between sessions
+  is the recovery timer's job.
 - **Seven patterns**: `squat`/`hinge`/`push`/`pull`/`flexion`/`carry`/
   `engine`. `PATTERN_WEIGHT` is `1.0` for every pattern now, including
   `brace` — its old `0.25` discount is gone (it was never derived from
@@ -142,11 +141,13 @@ Things that will otherwise be got wrong:
   hinge only and never heavy, because the implement is too light.
   That is a judgment about these two snatches, **not a rule that heavy
   means barbell**, for hinge or any other pattern. `power_snatch` also
-  loads push at 0.4.
-- **`E` rows do not sum to 1** (since dictionary v13). Each weight is how
-  much the movement asks of that pattern, 0 to 1, judged on its own. Don't
-  normalise them. A movement is never ranked higher for covering more; its
-  other patterns only hold it back while they recover (`movement_recovery()`).
+  loads push at 0.5.
+- **`E` is 1 for the main pattern and 0.5 for each secondary one**
+  (dictionary v16, the user's choice, knowingly crude). Exactly one main per
+  movement; a test pins it. Rows don't sum to 1; don't normalise them or
+  add in-between values. Power movements (caught above parallel) get no
+  squat. A movement is never ranked higher for covering more; its other
+  patterns only hold it back while they recover (`movement_recovery()`).
 - **`TARGET_RATE = {"light": 0.5, "heavy": 1.0, "hhr": 0.5}`** — set by the
   user 2027-01-01, from `{1.0, 0.75, 0.25}` and `{1.35, 0.50, 0.20}` before. If you're computing
   capacity or interval numbers by hand, use the current values; anything

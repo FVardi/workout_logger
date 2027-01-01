@@ -9,7 +9,7 @@ parameter-review items: `docs/AUDIT.md`.
 
 Following GUIDE.md's build order, all four steps have a first draft:
 
-1. **Exercise dictionary** — `src/training/exercises.json`, version 15, 34
+1. **Exercise dictionary** — `src/training/exercises.json`, version 16, 34
    entries (33 movements plus `rest`) with authored `E` weights,
    admissible styles, laterality, implement. Seven patterns —
    `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/`engine`. Pruned from
@@ -319,6 +319,20 @@ that field.
   "+ 3 push-ups". Summaries stored before this stay as they were until the
   piece is opened and saved again.
 
+## Main 1, secondary 0.5; only the main pattern blocks (2027-01-01, dictionary v16)
+
+- **`E` is 1 for the main pattern, 0.5 for secondary ones.** thruster and
+  db_thruster: squat, then push. power_snatch: hinge, then push.
+  devils_press: hinge, then push. man_maker: push, then pull and squat.
+  Everything else has one pattern. Power movements get no squat.
+- **Only the main pattern is blocked for the rest of a session.** Secondary
+  ones are lowered by recovery as soon as the movement is picked. A
+  movement whose main pattern is used isn't offered for a secondary one.
+- **Simulated year** (three workout movements): next-session repeats 0.59
+  hinge, 0.74 push, 0.63 squat, 0.64 pull (push was 0.66 before). 8 of 156
+  sessions train a pattern twice, and only 1 of 624 picks is for a
+  movement's secondary pattern.
+
 ## Light-implement snatches are not heavy lifts (2027-01-01, dictionary v15)
 
 - `db_snatch` and `kb_snatch` are workout-only (light, hhr). Heavy sets of
@@ -367,8 +381,8 @@ that field.
 
 ## Tests
 
-250 tests across eight files, all offline (in-memory SQLite, no real log
-needed): `test_advisor.py` (44), `test_math_worked_example.py` (8),
+254 tests across eight files, all offline (in-memory SQLite, no real log
+needed): `test_advisor.py` (48), `test_math_worked_example.py` (8),
 `test_db.py` (16), `test_session_templates.py` (53),
 `test_user_config.py` (5), `test_webapp.py` (100),
 `test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
@@ -410,9 +424,9 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after the snatch change (33
+Current report, regenerated after the main/secondary change (33
 exercises, 16 cells): **all 33 exercises used**, and final scores sit
-between −1.11 and +0.30. Demand is
+between −1.12 and +0.40. Demand is
 10.0/week against the design notes' ~12 supply (a figure with no
 derivation — see "Known open items").
 (The post-review-pass run, at 19
@@ -423,7 +437,7 @@ the 60 days before the run date, so regenerating it moves the dates.
 **"Longest gaps at end of simulation"**: days since each admissible cell
 was literally last trained, sorted worst first — the direct check for
 whether the missing overdue clock lets anything visibly languish. Current
-run: worst gap is 12 days. A real improvement over the pre-review-pass run
+run: worst gap is 9 days. A real improvement over the pre-review-pass run
 (worst gap `brace/heavy` at 26 days) — mostly the six removed admissible
 cells taking pressure off the ones that remain, not a change to the
 no-clock mechanism itself. Re-check this table every time the simulation

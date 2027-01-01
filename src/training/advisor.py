@@ -144,7 +144,12 @@ class Exercise:
     implement: str
     laterality: str  # 'bilateral' | 'unilateral'
     admissible_styles: tuple[str, ...]
-    E: dict[str, float]
+    E: dict[str, float]  # 1 for the main pattern, 0.5 for each secondary one
+
+    @property
+    def main_pattern(self) -> str | None:
+        """The pattern this movement is mainly for; None for `rest`."""
+        return max(self.E, key=self.E.get) if self.E else None
 
 
 @dataclass(frozen=True)
@@ -351,13 +356,17 @@ def _side_recovery(stats: LogStats, ex: Exercise, pattern: str) -> float:
     return sum(w * stats.pattern_recovery.get(p, 0.0) for p, w in ex.E.items() if p != pattern)
 
 
-def stalest_candidate(dictionary: Dictionary, stats: LogStats, pattern: str, style: str) -> Exercise | None:
+def stalest_candidate(
+    dictionary: Dictionary, stats: LogStats, pattern: str, style: str, used: frozenset[str] = frozenset(),
+) -> Exercise | None:
     """The movement to suggest for a cell: the one gone longest without, where
     days count for less while the *other* patterns it loads are recovering
     (days * exp(-side recovery)). Day after a press, the squat cell prefers
     a back squat over a slightly staler thruster.
     """
-    candidates = eligible_exercises(dictionary, pattern, style)
+    # `used`: main patterns already taken this session. Skips a movement that
+    # is mainly one of those, e.g. a thruster for push after back squats.
+    candidates = [ex for ex in eligible_exercises(dictionary, pattern, style) if ex.main_pattern not in used]
     if not candidates:
         return None
 
@@ -388,6 +397,7 @@ def score_cell(
     pattern: str,
     style: str,
     config: AdvisorConfig = DEFAULT_CONFIG,
+    used: frozenset[str] = frozenset(),
 ) -> Candidate | None:
     """ewma_score() minus the movement's recovery term (movement_recovery()).
     Repeats *within* a session are not scored at all but handled
@@ -395,7 +405,7 @@ def score_cell(
     entirely once it's been used earlier in the session, rather than
     scoring around it - see candidate_cells()'s docstring.
     """
-    candidate = stalest_candidate(dictionary, stats, pattern, style)
+    candidate = stalest_candidate(dictionary, stats, pattern, style, used)
     if candidate is None:
         return None
 
@@ -416,33 +426,25 @@ def score_cell(
 
 # --- Hard/soft session rules ---------------------------------------------------
 
-def _patterns_loaded(chosen: list[Exercise]) -> set[str]:
-    loaded = set()
-    for ex in chosen:
-        loaded |= {p for p, w in ex.E.items() if w > 0}
-    return loaded
+def _main_patterns(chosen: list[Exercise]) -> frozenset[str]:
+    return frozenset(ex.main_pattern for ex in chosen if ex.main_pattern)
 
 
 def candidate_cells(
     dictionary: Dictionary, style: str, chosen: list[Exercise], config: AdvisorConfig = DEFAULT_CONFIG,
 ) -> list[tuple[str, str]]:
     """Admissible (pattern, style) cells for this style, after the hard rule:
-    a pattern already used earlier in the session - at any style, heavy or
-    workout - is excluded outright from every later pick in that session,
-    not merely penalized. Categorical rather than scored, on request: with
-    the old soft -1.1 penalty, a severely neglected cell's score could in
-    principle still grow past the penalty and repeat anyway; this rule
-    guarantees it never will. Only ever advisory - it constrains what
-    advise() will *suggest*, not what you're free to actually do. See
-    docs/GUIDE.md.
+    the main pattern of a movement already used this session is excluded from
+    every later pick in it, at any style.
 
-    Was hhr-only before this rule (a pattern loaded today couldn't reappear
-    at hhr, but could still repeat at light or heavy); now applies to every
-    style uniformly.
+    Only the *main* pattern. A thruster uses up squat but leaves push
+    available, lowered by recovery like any recently loaded pattern (see
+    advise()). Only ever advisory: it constrains what advise() suggests, not
+    what you're free to do.
     """
     cells = [(p, s) for (p, s) in admissible_cells(dictionary, config) if s == style]
-    loaded_today = _patterns_loaded(chosen)
-    return [(p, s) for (p, s) in cells if p not in loaded_today]
+    used = _main_patterns(chosen)
+    return [(p, s) for (p, s) in cells if p not in used]
 
 
 # --- Public queries --------------------------------------------------------------
@@ -475,10 +477,19 @@ def advise(
 
     stats = build_log_stats(dictionary, sets, day, config)
 
+    # A pick loads its patterns as if done today, so its secondary patterns
+    # drop in priority right away. Anything already logged today is in `sets`.
+    logged_today = {s.exercise_id for s in sets if _parse_date(s.date) == day}
+    for ex in chosen_ex:
+        if ex.id not in logged_today:
+            for pattern, weight in ex.E.items():
+                stats.pattern_recovery[pattern] = stats.pattern_recovery.get(pattern, 0.0) + weight
+    used = _main_patterns(chosen_ex)
+
     candidates = []
     for style in styles:
         for pattern, s in candidate_cells(dictionary, style, chosen_ex, config):
-            c = score_cell(dictionary, stats, pattern, s, config)
+            c = score_cell(dictionary, stats, pattern, s, config, used)
             if c is not None:
                 candidates.append(c)
 
