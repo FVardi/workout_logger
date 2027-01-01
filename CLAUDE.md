@@ -140,8 +140,9 @@ Things that will otherwise be got wrong:
   `brace` until dictionary v14) holds the two carries and nothing else;
   don't give other movements a carry share. `db_snatch`/`kb_snatch` are
   hinge only and never heavy, because the implement is too light.
-  Heavy hinge is barbell only: `deadlift`, `power_clean`, `power_snatch`
-  (the last also loads push at 0.4).
+  That is a judgment about these two snatches, **not a rule that heavy
+  means barbell**, for hinge or any other pattern. `power_snatch` also
+  loads push at 0.4.
 - **`E` rows do not sum to 1** (since dictionary v13). Each weight is how
   much the movement asks of that pattern, 0 to 1, judged on its own. Don't
   normalise them. A movement is never ranked higher for covering more; its

@@ -319,13 +319,15 @@ that field.
   "+ 3 push-ups". Summaries stored before this stay as they were until the
   piece is opened and saved again.
 
-## Heavy hinge is barbell only (2027-01-01, dictionary v15)
+## Light-implement snatches are not heavy lifts (2027-01-01, dictionary v15)
 
 - `db_snatch` and `kb_snatch` are workout-only (light, hhr). Heavy sets of
   them logged earlier no longer count toward heavy hinge.
 - Added `power_clean` (hinge 1.0) and `power_snatch` (hinge 1.0, push 0.4),
   heavy and hhr. 33 movements, still 16 cells.
-- Possible later: single-leg deadlifts as a heavy hinge.
+- Not a rule that heavy means barbell, for hinge or any other pattern:
+  each movement is judged by itself. Single-leg deadlifts may come later as
+  a heavy hinge.
 
 ## Brace becomes carry, light snatches are hinge only (2027-01-01, dictionary v14)
 
@@ -408,7 +410,7 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after heavy hinge became barbell only (33
+Current report, regenerated after the snatch change (33
 exercises, 16 cells): **all 33 exercises used**, and final scores sit
 between −1.11 and +0.30. Demand is
 10.0/week against the design notes' ~12 supply (a figure with no

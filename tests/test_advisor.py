@@ -627,10 +627,8 @@ def test_light_implement_snatches_are_hinge_only(dictionary):
         assert "heavy" not in dictionary.exercises[exercise_id].admissible_styles
 
 
-def test_heavy_hinge_is_barbell_lifts_only(dictionary):
-    heavy = {ex.id for ex in advisor.eligible_exercises(dictionary, "hinge", "heavy")}
-    assert heavy == {"deadlift", "power_clean", "power_snatch"}
-    # Pressing counts for the barbell snatch, partly (Linchpin ebook, p. 24, 38).
+def test_power_snatch_partly_counts_as_pressing(dictionary):
+    """Linchpin ebook, pages 24 and 38."""
     assert 0 < dictionary.exercises["power_snatch"].E["push"] < 1
 
 
