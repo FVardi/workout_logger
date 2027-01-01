@@ -9,8 +9,8 @@ parameter-review items: `docs/AUDIT.md`.
 
 Following GUIDE.md's build order, all four steps have a first draft:
 
-1. **Exercise dictionary** — `src/training/exercises.json`, version 14, 32
-   entries (31 movements plus `rest`) with authored `E` weights,
+1. **Exercise dictionary** — `src/training/exercises.json`, version 15, 34
+   entries (33 movements plus `rest`) with authored `E` weights,
    admissible styles, laterality, implement. Seven patterns —
    `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/`engine`. Pruned from
    63 exercises to 16 in this version, revised to 19 in a later review
@@ -319,14 +319,21 @@ that field.
   "+ 3 push-ups". Summaries stored before this stay as they were until the
   piece is opened and saved again.
 
+## Heavy hinge is barbell only (2027-01-01, dictionary v15)
+
+- `db_snatch` and `kb_snatch` are workout-only (light, hhr). Heavy sets of
+  them logged earlier no longer count toward heavy hinge.
+- Added `power_clean` (hinge 1.0) and `power_snatch` (hinge 1.0, push 0.4),
+  heavy and hhr. 33 movements, still 16 cells.
+- Possible later: single-leg deadlifts as a heavy hinge.
+
 ## Brace becomes carry, light snatches are hinge only (2027-01-01, dictionary v14)
 
 - `brace` is renamed `carry` and holds only the two carries; man_maker lost
   its 0.3. Logs store exercise ids, so old entries follow along.
 - `db_snatch` and `kb_snatch` are hinge 1.0, no push: the implement is too
-  light. A barbell snatch would be hinge plus some push, as Sherwood counts
-  snatches toward pressing (Linchpin ebook, pages 24 and 38). None is in
-  the dictionary yet.
+  light. A barbell snatch is hinge plus some push, as Sherwood counts
+  snatches toward pressing (Linchpin ebook, pages 24 and 38).
 - **Simulated year** (three workout movements): next-session repeats are
   0.56 hinge, 0.55 push, 0.62 squat, 0.62 pull; push was 0.72 before.
 
@@ -358,8 +365,8 @@ that field.
 
 ## Tests
 
-249 tests across eight files, all offline (in-memory SQLite, no real log
-needed): `test_advisor.py` (43), `test_math_worked_example.py` (8),
+250 tests across eight files, all offline (in-memory SQLite, no real log
+needed): `test_advisor.py` (44), `test_math_worked_example.py` (8),
 `test_db.py` (16), `test_session_templates.py` (53),
 `test_user_config.py` (5), `test_webapp.py` (100),
 `test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
@@ -370,8 +377,8 @@ within the structured-outputs subset; the model itself is mocked) and
 `TEST_DATABASE_URL` set, otherwise it's skipped).
 
 In `test_advisor.py`, two were updated for the review pass above rather
-than the EWMA reversal: the dictionary-shape test (now expecting 32
-entries, 31 movements plus `rest`); the pattern-weight-scaling test no longer asserts
+than the EWMA reversal: the dictionary-shape test (now expecting 34
+entries, 33 movements plus `rest`); the pattern-weight-scaling test no longer asserts
 against `brace`'s literal (now-retired) `0.25` and instead monkeypatches a
 synthetic weight, so it pins the *mechanism* (`τ` scales inversely with
 `PATTERN_WEIGHT`) rather than a specific value. Otherwise still cover, from
@@ -401,9 +408,9 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after brace became carry (31
-exercises, 16 cells): **all 31 exercises used**, and final scores sit
-between −1.09 and +0.10. Demand is
+Current report, regenerated after heavy hinge became barbell only (33
+exercises, 16 cells): **all 33 exercises used**, and final scores sit
+between −1.11 and +0.30. Demand is
 10.0/week against the design notes' ~12 supply (a figure with no
 derivation — see "Known open items").
 (The post-review-pass run, at 19
@@ -853,7 +860,7 @@ within-session-variety one rather than a cross-session-urgency one — see
 "Review pass" above.)
 
 **`math.tex` rewritten 2026-10-29** as a specification of the current
-`advisor.py` (31 movements, 16 cells), with no content about the retired
+`advisor.py` (33 movements, 16 cells), with no content about the retired
 model. Its worked example is recomputed by
 `tests/test_math_worked_example.py`, so it can't drift silently. Its
 "Open" boxes add four items not tracked elsewhere: squat/light and
@@ -911,7 +918,7 @@ extended:
 Start logging real sessions — now actually possible via the webapp above,
 not just a script. Nothing downstream (whether the missing overdue clock
 is ever actually missed, `k`'s value, whether the new rates feel right,
-whether 31 movements feel thin day to day, whether the volume/
+whether 33 movements feel thin day to day, whether the volume/
 conditioning-focus knobs behave the way they read) can be decided
 credibly before there's real data. The hosted
 test version (see "Webapp") exists so a few friends can log too; their

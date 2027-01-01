@@ -98,11 +98,12 @@ Things that will otherwise be got wrong:
   to also mark unloaded bodyweight moves (`push_up`, `air_squat`,
   `toes_to_bar`, `burpee`, `double_unders`) as `hhr`, which is now
   corrected. If you add an exercise and want it `hhr`-admissible, it needs
-  `heavy` too, or the pairing doesn't mean anything. **Five deliberate
+  `heavy` too, or the pairing doesn't mean anything. **Seven deliberate
   exceptions**, all `hhr` with no `heavy`: `kb_swing`, `devils_press`,
-  `man_maker`, `farmers_carry`, `suitcase_carry` (carries are
+  `man_maker`, `db_snatch`, `kb_snatch`, `farmers_carry`,
+  `suitcase_carry` (carries are
   ordinary workout movements, `light` or `hhr`, never heavy pieces). Flagged in `docs/STATUS.md`; don't "fix" them by
-  adding `heavy` back. Five exceptions out of 31 is the rule showing
+  adding `heavy` back. Seven exceptions out of 33 is the rule showing
   strain — it was written for barbell movements and dumbbell conditioning
   movements don't obey it. Treat it as a heuristic, not an invariant, and
   don't add a test asserting it.
@@ -113,7 +114,7 @@ Things that will otherwise be got wrong:
   (`webapp/app.py`'s `REST_ID`), so it never splits a piece into an extra
   block.
 - **The dictionary was pruned from 63 to 16 exercises (v10), then revised
-  to 19, then grown to 31** (plus `rest`, so 32 entries). The review pass
+  to 19, then grown to 33** (plus `rest`, so 34 entries). The review pass
   removed `power_clean`, added `bench_press`/`front_squat`/
   `double_unders`/`biking`, and added then re-removed `kipping_pull_up`.
   The growth pass added ten movements the user actually trains:
@@ -138,7 +139,9 @@ Things that will otherwise be got wrong:
   pins that. There is no `carry`/`heavy`: carries are workout-only. `carry` (called
   `brace` until dictionary v14) holds the two carries and nothing else;
   don't give other movements a carry share. `db_snatch`/`kb_snatch` are
-  hinge only, because the implement is too light to count as pressing.
+  hinge only and never heavy, because the implement is too light.
+  Heavy hinge is barbell only: `deadlift`, `power_clean`, `power_snatch`
+  (the last also loads push at 0.4).
 - **`E` rows do not sum to 1** (since dictionary v13). Each weight is how
   much the movement asks of that pattern, 0 to 1, judged on its own. Don't
   normalise them. A movement is never ranked higher for covering more; its

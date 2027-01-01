@@ -38,7 +38,7 @@
 \title{The training advisor: a specification of \code{advisor.py}}
 \author{}
 \date{Describes \code{src/training/advisor.py} against exercise dictionary
-version~14: 31 movements, 16 cells. January 2027.}
+version~15: 33 movements, 16 cells. January 2027.}
 
 \begin{document}
 \maketitle
@@ -114,7 +114,7 @@ $\hhr$   & heavy at high heart rate: roughly 60--70\% of 1RM, for reps,
 \subsection{\texorpdfstring{Movements and the matrix $E$}{Movements and the matrix E}}\label{sec:E}
 
 The dictionary (\code{exercises.json}) lists the set of
-\textbf{movements} $\Mov$, currently 31 plus the placeholder \code{rest}.
+\textbf{movements} $\Mov$, currently 33 plus the placeholder \code{rest}.
 Each movement $x$ carries two authored attributes:
 
 \begin{itemize}[nosep]
@@ -159,8 +159,8 @@ means the combination is not a cell.
 pattern & $\light$ & $\heavy$ & $\hhr$ \\
 \midrule
 squat   & 1 & 6 & 7 \\
-hinge   & 2 & 3 & 5 \\
-push    & 2 & 7 & 9 \\
+hinge   & 4 & 3 & 7 \\
+push    & 2 & 6 & 8 \\
 pull    & 2 & 2 & 3 \\
 flexion & 1 & -- & -- \\
 carry   & 2 & -- & 2 \\
@@ -630,7 +630,7 @@ first, in cell order, then the two trained ones:
 \toprule
 cell & suggested movement & score \\
 \midrule
-hinge/heavy & kettlebell snatch & $+\infty$ \\
+hinge/heavy & power clean    & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
 push/heavy  & strict press   & 2.2987 \\
 squat/heavy & front squat    & $-0.0970$ \\
@@ -683,8 +683,9 @@ it.
 \begin{openitem}
 \textbf{The hhr rule has exceptions.} A movement admissible at $\hhr$ is
 meant to be admissible at $\heavy$ too, since $\hhr$ means a heavy
-movement at reduced load. Five movements break this on purpose
-(kettlebell swing, devil's press, man maker, and the two carries): they
+movement at reduced load. Seven movements break this on purpose
+(kettlebell swing, devil's press, man maker, the dumbbell and kettlebell
+snatch, and the two carries): they
 are conditioning movements, not trained as heavy lifts. It is a
 guideline for authoring entries, not an invariant.
 \end{openitem}

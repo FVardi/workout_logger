@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "patterns": [
     "hinge",
     "push",
@@ -261,7 +261,7 @@
       "implement": "dumbbell",
       "laterality": "unilateral",
       "admissible_styles": [
-        "heavy",
+        "light",
         "hhr"
       ],
       "E": {
@@ -274,7 +274,7 @@
       "implement": "kettlebell",
       "laterality": "unilateral",
       "admissible_styles": [
-        "heavy",
+        "light",
         "hhr"
       ],
       "E": {
@@ -408,6 +408,33 @@
       ],
       "E": {
         "pull": 1.0
+      }
+    },
+    {
+      "id": "power_clean",
+      "name": "Power clean",
+      "implement": "barbell",
+      "laterality": "bilateral",
+      "admissible_styles": [
+        "heavy",
+        "hhr"
+      ],
+      "E": {
+        "hinge": 1.0
+      }
+    },
+    {
+      "id": "power_snatch",
+      "name": "Power snatch",
+      "implement": "barbell",
+      "laterality": "bilateral",
+      "admissible_styles": [
+        "heavy",
+        "hhr"
+      ],
+      "E": {
+        "hinge": 1.0,
+        "push": 0.4
       }
     },
     {

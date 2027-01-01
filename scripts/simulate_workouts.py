@@ -31,11 +31,12 @@ DOSE = {
     "devils_press": {"light": (6, "reps", 6), "hhr": (6, "reps", 7)},
     "man_maker": {"hhr": (4, "reps", 13)}, "back_squat": {"hhr": (8, "reps", 3.5)},
     "front_squat": {"hhr": (8, "reps", 3.5)}, "deadlift": {"hhr": (8, "reps", 3)},
+    "power_clean": {"hhr": (6, "reps", 3.5)}, "power_snatch": {"hhr": (6, "reps", 3.5)},
     "strict_press": {"hhr": (8, "reps", 3)}, "bench_press": {"hhr": (10, "reps", 3)},
     "bent_over_row": {"hhr": (10, "reps", 3)}, "thruster": {"hhr": (9, "reps", 3)},
     "db_thruster": {"hhr": (10, "reps", 3)}, "strict_pull_up": {"hhr": (6, "reps", 4)},
     "hspu": {"hhr": (8, "reps", 3)}, "db_lunge": {"hhr": (8, "reps", 5)},
-    "db_snatch": {"hhr": (6, "reps", 6)}, "kb_snatch": {"hhr": (7, "reps", 5)},
+    "db_snatch": {"light": (8, "reps", 5), "hhr": (6, "reps", 6)}, "kb_snatch": {"light": (8, "reps", 4.5), "hhr": (7, "reps", 5)},
     "db_box_step_over": {"hhr": (6, "reps", 7)}, "farmers_carry": {"light": (40, "m", .9), "hhr": (40, "m", .9)},
     "suitcase_carry": {"light": (20, "m", 1.8), "hhr": (20, "m", 1.8)},
 }

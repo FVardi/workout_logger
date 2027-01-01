@@ -309,14 +309,14 @@ def test_unilateral_exposures_are_no_longer_tracked_in_log_stats(dictionary, con
 
 
 def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
-    assert dictionary.version == 14
+    assert dictionary.version == 15
     # 31 real movements plus `rest`, which carries an empty E so it's never
     # suggested and contributes no exposure - see test below. Was 19+rest
     # after the v10 prune; ten dumbbell/kettlebell/gymnastics movements were
     # added later, when logging real sessions surfaced the gap, then two
     # light pulls to create the pull/light cell deliberately. That is the
     # intended growth path - add on contact with reality, not speculatively.
-    assert len(dictionary.exercises) == 32
+    assert len(dictionary.exercises) == 34
     assert set(dictionary.patterns) == {
         "hinge", "push", "squat", "pull", "flexion", "carry", "engine",
     }
@@ -620,10 +620,18 @@ def test_contributions_need_not_sum_to_one(dictionary):
 
 def test_light_implement_snatches_are_hinge_only(dictionary):
     """Dumbbells and kettlebells are too light for the overhead part of a
-    snatch to count as pressing. A barbell snatch, if added, would load push.
+    snatch to count as pressing, and for heavy days.
     """
     for exercise_id in ("db_snatch", "kb_snatch"):
         assert dictionary.exercises[exercise_id].E == {"hinge": 1.0}
+        assert "heavy" not in dictionary.exercises[exercise_id].admissible_styles
+
+
+def test_heavy_hinge_is_barbell_lifts_only(dictionary):
+    heavy = {ex.id for ex in advisor.eligible_exercises(dictionary, "hinge", "heavy")}
+    assert heavy == {"deadlift", "power_clean", "power_snatch"}
+    # Pressing counts for the barbell snatch, partly (Linchpin ebook, p. 24, 38).
+    assert 0 < dictionary.exercises["power_snatch"].E["push"] < 1
 
 
 def test_carry_holds_the_carries_and_nothing_else(dictionary):

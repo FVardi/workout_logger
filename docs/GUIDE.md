@@ -447,7 +447,7 @@ engineered to fit a capacity budget. Dropped once the reasoning behind it
 didn't hold up under questioning — see `docs/AUDIT.md`.
 
 **Judgment — authored.** `E`, admissible styles, laterality, implement,
-for 31 exercises (pruned to 16, revised to 19 in review, grown to 29 on
+for 33 exercises (pruned to 16, revised to 19 in review, grown to 29 on
 contact with real logging, then 31 with two light pulls — see
 `docs/STATUS.md`). Set once,
 version, hold fixed. Not fittable at n=1. `R` is retired, not shrunk —

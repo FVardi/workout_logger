@@ -2,10 +2,10 @@
 
 Not real data. A closed-loop check: the simulated trainee always follows `advise()`'s top pick, three sessions/week, one heavy piece then four workout pieces (see `docs/GUIDE.md`, "Capacity arithmetic"). Regenerate with `python -m training.simulate`. See `docs/AUDIT.md` for which constants this can and can't validate.
 
-- Dictionary version: 14
+- Dictionary version: 15
 - Period: 2026-11-02 to 2026-12-30 (26 sessions)
 - Total pieces logged: 130
-- Distinct exercises used: 31 / 31 pattern-bearing exercises in the dictionary
+- Distinct exercises used: 33 / 33 pattern-bearing exercises in the dictionary
 
 ## Final EWMA scores per (pattern, style) cell
 
@@ -13,22 +13,22 @@ score = -log(ewma / MEMORY_K). 0 = exactly on target, positive = behind (grows w
 
 | pattern | style | score |
 |---|---|---:|
-| squat | heavy | +0.12 |
-| pull | hhr | -0.11 |
-| push | heavy | -0.22 |
-| pull | heavy | -0.37 |
-| hinge | heavy | -0.38 |
-| hinge | hhr | -0.40 |
-| hinge | light | -0.44 |
-| squat | hhr | -0.48 |
-| squat | light | -0.52 |
-| push | light | -0.54 |
-| pull | light | -0.57 |
-| push | hhr | -0.60 |
-| carry | light | -0.67 |
-| carry | hhr | -0.77 |
-| flexion | light | -0.99 |
-| engine | light | -1.09 |
+| push | hhr | -0.03 |
+| push | light | -0.26 |
+| squat | heavy | -0.26 |
+| pull | heavy | -0.28 |
+| hinge | heavy | -0.28 |
+| push | heavy | -0.39 |
+| squat | light | -0.39 |
+| hinge | hhr | -0.42 |
+| pull | hhr | -0.48 |
+| squat | hhr | -0.58 |
+| hinge | light | -0.62 |
+| pull | light | -0.63 |
+| carry | light | -0.71 |
+| carry | hhr | -0.81 |
+| flexion | light | -1.00 |
+| engine | light | -1.11 |
 
 ## Longest gaps at end of simulation
 
@@ -36,22 +36,22 @@ No hard overdue clock exists any more - a neglected cell's score grows without b
 
 | pattern | style | days since last touched |
 |---|---|---:|
-| pull | hhr | 12 |
-| squat | heavy | 12 |
-| hinge | hhr | 7 |
-| push | heavy | 7 |
-| hinge | light | 5 |
+| push | hhr | 12 |
+| push | light | 9 |
+| pull | heavy | 7 |
+| squat | light | 7 |
+| hinge | hhr | 5 |
 | squat | hhr | 5 |
 | carry | light | 2 |
 | flexion | light | 2 |
-| pull | heavy | 2 |
-| push | hhr | 2 |
-| squat | light | 2 |
+| hinge | heavy | 2 |
+| pull | light | 2 |
 | carry | hhr | 0 |
 | engine | light | 0 |
-| hinge | heavy | 0 |
-| pull | light | 0 |
-| push | light | 0 |
+| hinge | light | 0 |
+| pull | hhr | 0 |
+| push | heavy | 0 |
+| squat | heavy | 0 |
 
 ## Movement variety
 
@@ -63,21 +63,21 @@ Top 10 most-picked exercises:
 | Suitcase carry | 10 |
 | Farmer's carry | 10 |
 | Air squat | 8 |
-| Kettlebell swing | 7 |
 | Strict pull-up | 7 |
-| Push-up | 7 |
-| Bent-over row | 6 |
-| Kettlebell snatch | 5 |
-| Deadlift | 5 |
+| Bent-over row | 7 |
+| Push-up | 6 |
+| Ring row | 4 |
+| Kettlebell swing | 4 |
+| Power clean | 4 |
 
 ## Weekly recommend() verdicts
 
 | Monday | style | band | margin |
 |---|---|---|---:|
 | 2026-11-02 | - | no strong signal | 0.0 |
-| 2026-11-09 | - | no strong signal | 0.1 |
-| 2026-11-16 | - | no strong signal | 0.0 |
-| 2026-11-23 | - | no strong signal | 0.1 |
+| 2026-11-09 | hhr | leaning | 0.3 |
+| 2026-11-16 | - | no strong signal | 0.1 |
+| 2026-11-23 | - | no strong signal | 0.0 |
 | 2026-11-30 | - | no strong signal | 0.0 |
 | 2026-12-07 | - | no strong signal | 0.0 |
 | 2026-12-14 | - | no strong signal | 0.0 |
