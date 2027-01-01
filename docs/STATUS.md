@@ -9,7 +9,7 @@ parameter-review items: `docs/AUDIT.md`.
 
 Following GUIDE.md's build order, all four steps have a first draft:
 
-1. **Exercise dictionary** — `src/training/exercises.json`, version 10, 32
+1. **Exercise dictionary** — `src/training/exercises.json`, version 12, 32
    entries (31 movements plus `rest`) with authored `E` weights,
    admissible styles, laterality, implement. Seven patterns —
    `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/`engine`. Pruned from
@@ -232,11 +232,11 @@ Added, with authored `E` rows:
 | `db_snatch` | hinge 0.7, push 0.3 | heavy, hhr |
 | `kb_snatch` | hinge 0.7, push 0.3 | heavy, hhr |
 | `db_thruster` | squat 0.5, push 0.5 | heavy, hhr |
-| `db_box_step_over` | squat 0.8, brace 0.2 | heavy, hhr |
+| `db_box_step_over` | squat 0.8, brace 0.2 (now squat 1.0) | heavy, hhr |
 | `devils_press` | hinge 0.5, push 0.5 | light, hhr |
 | `man_maker` | push 0.35, pull 0.3, squat 0.25, brace 0.1 | hhr |
 | `hspu` | push 1.0 | heavy, hhr |
-| `suitcase_carry` | brace 1.0 | heavy, hhr |
+| `suitcase_carry` | brace 1.0 | heavy, hhr (now light, hhr) |
 | `burpee_box_jump_over` | engine 1.0 | light |
 | `box_jump_over` | engine 1.0 | light |
 
@@ -304,11 +304,40 @@ that field.
   (`brace`/`heavy`). Ring rows and kipping pull-ups were picked 6 times
   each over the 26 simulated sessions.
 
+## Recovery timer (2027-01-01)
+
+- **Recently trained patterns are postponed for a few days**, by a short
+  per-pattern timer separate from coverage (see GUIDE.md). It replaces a
+  cross-style EWMA credit tried first (see AUDIT.md).
+- **Simulated year** (`scripts/simulate_workouts.py`, three workout
+  movements): the chance that a pattern returns in the next session went
+  from 0.83 to 0.74 for hinge, 0.71 to 0.64 for squat, 0.72 to 0.60 for
+  pull and 0.87 to 0.85 for push. Work per style is unchanged and every
+  style still averages on target.
+- **Known limit:** push barely moves because many movements suggested for
+  another pattern also load it (thrusters, snatches). Recovery looks only
+  at the pattern a movement was suggested for.
+- **Mixed-style workout summaries** describe one round in performed order
+  instead of writing out every round; an AMRAP's partial round reads
+  "+ 3 push-ups". Summaries stored before this stay as they were until the
+  piece is opened and saved again.
+
+## Carries are workout movements (2026-12-28, dictionary v12)
+
+- `farmers_carry` and `suitcase_carry` admit `light` and `hhr`, not `heavy`,
+  like `kb_swing`. Heavy carries logged earlier no longer count toward any cell.
+- So `brace/heavy` is gone and `brace/light` exists, at the same target as
+  every other light cell.
+- `db_box_step_over` went from squat 0.8 / brace 0.2 to squat 1.0. Otherwise
+  it would be the only movement left for `brace/heavy`, and the simulated
+  year picked it as the heavy lift in 105 of 156 sessions.
+- 16 cells, demand 11.25/week.
+
 ## Tests
 
-228 tests across eight files, all offline (in-memory SQLite, no real log
-needed): `test_advisor.py` (29), `test_math_worked_example.py` (7),
-`test_db.py` (16), `test_session_templates.py` (47),
+244 tests across eight files, all offline (in-memory SQLite, no real log
+needed): `test_advisor.py` (38), `test_math_worked_example.py` (8),
+`test_db.py` (16), `test_session_templates.py` (53),
 `test_user_config.py` (5), `test_webapp.py` (100),
 `test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
 flow, edit detection, privacy of parse runs, the daily cap, photos, invite
@@ -349,11 +378,12 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after the light-pull pass (31 exercises, 16
-cells): **all 31 exercises used**, and every cell's final score sits
-within roughly −0.76 to −0.04 of on-target, entirely on the "ahead" side.
-Demand is 11.0/week against the design notes' ~12 supply (a figure with
-no derivation — see "Known open items"). (The post-review-pass run, at 19
+Current report, regenerated after the recovery timer (31
+exercises, 16 cells): **all 31 exercises used**, and every cell's final
+score sits between −0.74 and −0.08, entirely on the "ahead" side. Demand is
+11.25/week against the design notes' ~12 supply (a figure with no
+derivation — see "Known open items").
+(The post-review-pass run, at 19
 exercises and 10.0/week, read −0.86 to −0.14; the pre-review-pass run read
 −0.6 to +0.02, with some cells already behind.) The report's period is
 the 60 days before the run date, so regenerating it moves the dates.
@@ -361,7 +391,7 @@ the 60 days before the run date, so regenerating it moves the dates.
 **"Longest gaps at end of simulation"**: days since each admissible cell
 was literally last trained, sorted worst first — the direct check for
 whether the missing overdue clock lets anything visibly languish. Current
-run: worst gap is `brace/heavy` at 9 days; nothing else exceeds a week. A real improvement over the pre-review-pass run
+run: worst gap is 9 days, on four `hhr` cells. A real improvement over the pre-review-pass run
 (worst gap `brace/heavy` at 26 days) — mostly the six removed admissible
 cells taking pressure off the ones that remain, not a change to the
 no-clock mechanism itself. Re-check this table every time the simulation
@@ -665,7 +695,7 @@ and the whole EWMA reversal's test suite pass unchanged). A new
   with heavy disabled just returns an empty list — the same shape as any
   other day with nothing eligible, no special case needed.
 
-Deliberately *not* exposed as user knobs yet: `hhr_credit`, `memory_k`,
+Deliberately *not* exposed as user knobs yet: the recovery values, `hhr_credit`, `memory_k`,
 and per-pattern weight overrides beyond `engine`. `AdvisorConfig` supports
 all of them; `user_config.build_config()` just doesn't offer them as
 friendly settings yet. Add a knob here, not a new code path in
@@ -807,8 +837,8 @@ model. Its worked example is recomputed by
 flexion/light are each served by a single movement; the start-up
 transient (every EWMA starts at zero, so scores read behind for about `τ`
 days: two weeks for light, eight for hhr); the undocumented "~12" supply
-figure (15 pieces a week by direct count, and heavy demand of 3.75 a week
-is met only with help from the hhr credit); and the `recommend()`
+figure (15 pieces a week by direct count, and heavy demand of 3 a week
+matches the 3 heavy pieces); and the `recommend()`
 thresholds being free choices. Two of these are deliberately deferred
 (user's call, 2026-10-29): no exercises are added for the single-movement
 cells, to keep the dictionary simple for now, and the start-up transient

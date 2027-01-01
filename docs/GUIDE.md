@@ -205,6 +205,14 @@ those aren't things to do. All three overhead press variants exist
 (barbell, dumbbell, single-arm), so all three can be suggested. No
 cross-product to enumerate, no impossible combinations.
 
+**Recovery is a second timer, per pattern.** Training a pattern lowers
+all its styles' scores for a few days: by 1.0 after heavy or hhr and 0.5
+after light, halving every 2 days. It postpones the pattern without
+counting as training it, so a light hinge day delays heavy hinge a little
+and never fills heavy's target. Every style of the pattern moves by the
+same amount, so heavy hinge still comes before light hinge afterwards. A
+soft push, not a lock. See `docs/math.tex`, "Recovery".
+
 **hhr credits 0.5 toward the heavy cell.** This is not arbitrary. Loaded
 conditioning at 60–70% under fatigue trains work capacity and
 strength-endurance, but contributes little to maximal strength, which is
@@ -422,7 +430,8 @@ Three classes, and they should be treated completely differently.
 | target: heavy | 0.75 | revised in review; was 0.50 (heavy once per fortnight) |
 | target: hhr | 0.25 | revised in review; was 0.15–0.25 free choice |
 | total | 2.00 | goal: each pattern twice weekly, unchanged by the revision |
-| hhr credit | 0.5 | physiological reasoning above |
+| hhr → heavy credit | 0.5 | physiological reasoning above |
+| recovery load; half-life | 1.0 heavy/hhr, 0.5 light; 2 days | authored; compared in simulation |
 | memory (`k`) | 2.0 target intervals | free choice, same footing as target:hhr; see the discrete-steady-state caveat in Scoring |
 
 `PATTERN_WEIGHT` is `1.0` for every pattern, including `brace` — its old
@@ -460,7 +469,8 @@ subsequent review pass (revised rates, dropped `brace` discount, six
 cells removed from the admissible set), demand is 10.0/week against that
 same ~12 supply — about 17% slack, restored.** Adding the `pull`/`light`
 cell deliberately (ring rows and kipping pull-ups, 2026-10-29) raised it
-to **11.0/week, about 8% slack** — see `docs/STATUS.md`'s "Light-pull
+to **11.0/week, about 8% slack**; dropping heavy carries (2026-12-28) took
+it to 10.25/week, and `brace × light` (same day) to **11.25/week** — see `docs/STATUS.md`'s "Light-pull
 pass".
 
 Two changes moved it in opposite directions and the second dominated.
@@ -471,7 +481,8 @@ removed six cells entirely (`pull × light`, `brace × light`,
 each pattern restricted to the styles it actually has an exercise for; see
 "Axes" and `docs/STATUS.md`), which shrank the *count* of cells
 paying into the total. Fifteen admissible cells after that pass, not
-nineteen (sixteen now, with `pull × light` back on purpose). The count
+nineteen (sixteen now: `pull × light` came back on purpose, and
+`brace × heavy` was swapped for `brace × light`). The count
 effect outweighed the per-cell rate increase.
 
 The synthetic simulation reflects the restored slack directly: the

@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 12,
   "patterns": [
     "hinge",
     "push",
@@ -149,7 +149,7 @@
       "implement": "dumbbell",
       "laterality": "bilateral",
       "admissible_styles": [
-        "heavy",
+        "light",
         "hhr"
       ],
       "E": {
@@ -307,8 +307,7 @@
         "hhr"
       ],
       "E": {
-        "squat": 0.8,
-        "brace": 0.2
+        "squat": 1.0
       }
     },
     {
@@ -359,7 +358,7 @@
       "implement": "dumbbell",
       "laterality": "unilateral",
       "admissible_styles": [
-        "heavy",
+        "light",
         "hhr"
       ],
       "E": {

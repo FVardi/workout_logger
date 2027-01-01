@@ -1,3 +1,4 @@
+import dataclasses
 import math
 from dataclasses import fields
 from datetime import date, timedelta
@@ -188,6 +189,18 @@ def test_every_admissible_cell_has_an_eligible_exercise(dictionary):
     assert empty == []
 
 
+def test_carries_are_for_workouts_only(dictionary):
+    """No heavy carries, and so no brace/heavy cell at all. A movement with a
+    small brace share and heavy admissible would bring the cell back as its
+    only server and then be suggested most sessions - db_box_step_over did
+    exactly that at brace 0.2.
+    """
+    for exercise_id in ("farmers_carry", "suitcase_carry"):
+        assert dictionary.exercises[exercise_id].admissible_styles == ("light", "hhr")
+    assert ("brace", "light") in advisor.admissible_cells(dictionary)
+    assert ("brace", "heavy") not in advisor.admissible_cells(dictionary)
+
+
 def test_pull_light_is_served_by_the_light_pulls_only(dictionary):
     """pull/light exists on purpose, via ring rows and kipping pull-ups -
     not as a side effect of a long E row (which is why man_maker is
@@ -297,7 +310,7 @@ def test_unilateral_exposures_are_no_longer_tracked_in_log_stats(dictionary, con
 
 
 def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
-    assert dictionary.version == 10
+    assert dictionary.version == 12
     # 31 real movements plus `rest`, which carries an empty E so it's never
     # suggested and contributes no exposure - see test below. Was 19+rest
     # after the v10 prune; ten dumbbell/kettlebell/gymnastics movements were
@@ -458,9 +471,9 @@ def test_recommend_does_not_favour_the_least_overshot_style(dictionary, conn, us
     }
     heavy_ex = {
         "hinge": "deadlift", "push": "strict_press", "squat": "back_squat",
-        "pull": "bent_over_row", "brace": "farmers_carry",
+        "pull": "bent_over_row",
     }
-    hhr_ex = {**heavy_ex, "flexion": "toes_to_bar", "engine": "burpee"}
+    hhr_ex = {**heavy_ex, "brace": "farmers_carry", "flexion": "toes_to_bar", "engine": "burpee"}
 
     for d in range(0, 42):
         day = today - timedelta(days=d)
@@ -474,3 +487,95 @@ def test_recommend_does_not_favour_the_least_overshot_style(dictionary, conn, us
     verdict = advisor.recommend(dictionary, db.fetch_sets(conn, user_id), today)
     assert verdict.style is None
     assert verdict.band == "no strong signal"
+
+
+# --- Recovery: the short per-pattern timer (RECOVERY_LOAD) --------------------
+
+def _hinge_history_on_target(conn, user_id, dictionary, until):
+    """A year of hinge with every style at its own target rate."""
+    for d in range(3, 365, 7):
+        log_light_set(conn, user_id, until - timedelta(days=d), "kb_swing", dictionary.version)
+    for d in range(4, 365, 9):
+        log_heavy_set(conn, user_id, until - timedelta(days=d), "deadlift", dictionary.version)
+    for d in range(14, 365, 28):
+        log_hhr_set(conn, user_id, until - timedelta(days=d), "kb_swing", dictionary.version)
+
+
+def _scores(dictionary, conn, user_id, day, config=advisor.DEFAULT_CONFIG):
+    sets = db.fetch_sets(conn, user_id)
+    return {
+        (c.pattern, c.style): c.score
+        for mode in ("heavy", "workout")
+        for c in advisor.advise(dictionary, sets, day, mode, config=config)
+    }
+
+
+LOG = {"light": (log_light_set, "kb_swing"), "heavy": (log_heavy_set, "deadlift"), "hhr": (log_hhr_set, "kb_swing")}
+
+
+@pytest.mark.parametrize("done", ["light", "heavy", "hhr"])
+def test_recovery_lowers_the_whole_pattern_and_halves_every_half_life(dictionary, conn, user_id, done):
+    today = date(2026, 1, 15)
+    log, exercise_id = LOG[done]
+    log(conn, user_id, today, exercise_id, dictionary.version)
+    half_life = int(advisor.RECOVERY_HALF_LIFE)
+    for n in range(4):
+        day = today + timedelta(days=n * half_life)
+        stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), day)
+        assert stats.pattern_recovery == {"hinge": pytest.approx(advisor.RECOVERY_LOAD[done] / 2 ** n)}
+
+
+def test_recovery_does_not_count_as_training(dictionary, conn, user_id):
+    """It postpones; it must not fill another style's target. (Only the
+    hhr -> heavy credit does that, and that one is deliberate.)
+    """
+    today = date(2026, 1, 15)
+    log_light_set(conn, user_id, today, "kb_swing", dictionary.version)
+    log_heavy_set(conn, user_id, today, "strict_press", dictionary.version)
+    stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), today)
+    assert {c for c, m in stats.cell_ewma.items() if m > 0} == {("hinge", "light"), ("push", "heavy")}
+
+
+def test_a_light_day_postpones_heavy_but_heavy_still_comes_first(dictionary, conn, user_id):
+    today, tomorrow = date(2026, 1, 15), date(2026, 1, 16)
+    _hinge_history_on_target(conn, user_id, dictionary, today)
+    before = _scores(dictionary, conn, user_id, tomorrow)
+    log_light_set(conn, user_id, today, "kb_swing", dictionary.version)
+    after = _scores(dictionary, conn, user_id, tomorrow)
+    drop = {s: before["hinge", s] - after["hinge", s] for s in ("light", "heavy", "hhr")}
+    assert 0 < drop["heavy"] < drop["light"]
+    assert after["hinge", "heavy"] > after["hinge", "light"]
+
+
+def test_recovery_never_reorders_styles_within_a_pattern(dictionary, conn, user_id):
+    today = date(2026, 1, 15)
+    _hinge_history_on_target(conn, user_id, dictionary, today)
+    log_heavy_set(conn, user_id, today, "deadlift", dictionary.version)
+    off = dataclasses.replace(advisor.DEFAULT_CONFIG, recovery_load={})
+    with_it = _scores(dictionary, conn, user_id, today)
+    without = _scores(dictionary, conn, user_id, today, off)
+    gaps = {s: without["hinge", s] - with_it["hinge", s] for s in ("light", "heavy", "hhr")}
+    assert len({round(g, 9) for g in gaps.values()}) == 1 and gaps["light"] > 0
+
+
+def test_recovery_is_not_a_lock(dictionary, conn, user_id):
+    """A cell far enough behind is still suggested the day after its pattern
+    was trained.
+    """
+    today = date(2026, 1, 15)
+    for weeks in range(1, 30):
+        for exercise_id in ("strict_press", "strict_pull_up", "back_squat"):
+            log_heavy_set(conn, user_id, today - timedelta(days=5 * weeks), exercise_id, dictionary.version)
+    log_heavy_set(conn, user_id, today - timedelta(days=90), "deadlift", dictionary.version)
+    log_light_set(conn, user_id, today - timedelta(days=1), "kb_swing", dictionary.version)
+    first = advisor.advise(dictionary, db.fetch_sets(conn, user_id), today, "heavy")[0]
+    assert first.pattern == "hinge"
+
+
+def test_recovery_orders_never_trained_cells(dictionary, conn, user_id):
+    """They all score +inf; the pattern trained yesterday should come last."""
+    today = date(2026, 1, 15)
+    log_light_set(conn, user_id, today - timedelta(days=1), "kb_swing", dictionary.version)
+    ranked = advisor.advise(dictionary, db.fetch_sets(conn, user_id), today, "heavy")
+    assert all(math.isinf(c.score) for c in ranked)
+    assert ranked[-1].pattern == "hinge"

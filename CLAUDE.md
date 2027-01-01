@@ -27,6 +27,7 @@ Layout:
     src/training/pg.py                   Postgres behind db.py's sqlite3-style calls (hosted version only)
     src/training/user_config.py          friendly per-user settings -> AdvisorConfig
     src/training/simulate.py             synthetic-schedule simulation -> data/
+    scripts/simulate_workouts.py         same loop through the real webapp, writing full workouts
     src/training/webapp/                 FastAPI + Jinja2 app (server-rendered, no SPA)
     src/training/webapp/parse_entry.py   LLM-assisted logging: note/photo -> draft pieces -> pre-filled log form
     scripts/check_parser.py              sends sample notes to the real parser (needs ANTHROPIC_API_KEY)
@@ -97,10 +98,11 @@ Things that will otherwise be got wrong:
   to also mark unloaded bodyweight moves (`push_up`, `air_squat`,
   `toes_to_bar`, `burpee`, `double_unders`) as `hhr`, which is now
   corrected. If you add an exercise and want it `hhr`-admissible, it needs
-  `heavy` too, or the pairing doesn't mean anything. **Three deliberate
+  `heavy` too, or the pairing doesn't mean anything. **Five deliberate
   exceptions**, all `hhr` with no `heavy`: `kb_swing`, `devils_press`,
-  `man_maker`. Flagged in `docs/STATUS.md`; don't "fix" them by
-  adding `heavy` back. Three exceptions out of 31 is the rule showing
+  `man_maker`, `farmers_carry`, `suitcase_carry` (carries are
+  ordinary workout movements, `light` or `hhr`, never heavy pieces). Flagged in `docs/STATUS.md`; don't "fix" them by
+  adding `heavy` back. Five exceptions out of 31 is the rule showing
   strain — it was written for barbell movements and dumbbell conditioning
   movements don't obey it. Treat it as a heuristic, not an invariant, and
   don't add a test asserting it.
@@ -131,10 +133,12 @@ Things that will otherwise be got wrong:
   `brace`/`light`, each served by nothing but man makers at weight `0.3`
   and `0.1`, so both would read chronically behind forever. Check the cell
   count before and after adding a light-admissible exercise with a long
-  `E` row. **`pull`/`light` now exists on purpose** (16 cells), served only
+  `E` row. **`pull`/`light` now exists on purpose** (16 cells in all), served only
   by `ring_row` and `kipping_pull_up`; `test_pull_light_is_served_by_the_light_pulls_only`
-  pins that. `brace`/`light` still doesn't exist and shouldn't arrive as a
-  by-product either.
+  pins that. There is no `brace`/`heavy` either: carries are workout-only, and
+  `db_box_step_over` lost its `brace: 0.2` so it wouldn't become that
+  cell's only server. `brace`/`light` exists on purpose too, served by the two
+  carries.
 - **`TARGET_RATE = {"light": 1.0, "heavy": 0.75, "hhr": 0.25}`** — raised
   from `{1.35, 0.50, 0.20}` in the same review pass. If you're computing
   capacity or interval numbers by hand, use the current values; anything
@@ -159,7 +163,15 @@ Things that will otherwise be got wrong:
   style.
 - `hhr` credits **0.5** toward the heavy cell's own EWMA (decayed on
   heavy's own `τ`), never 1.0, and never updates heavy's
-  last-literally-trained date.
+  last-literally-trained date. No other credit crosses styles: a wider
+  `STYLE_CREDIT` matrix was built and removed, because credit that lasts
+  weeks replaces work instead of postponing it.
+- **Recovery is a separate short timer per pattern** (`RECOVERY_LOAD`,
+  `RECOVERY_HALF_LIFE` = 2 days), subtracted from the score of every style
+  of that pattern in `advise()`. It never enters an EWMA, and it is one
+  number per pattern so it can't reorder that pattern's styles. Don't make
+  it per cell. `/coverage` and `recommend()` show coverage without it, so
+  the Today and Coverage pages can show different numbers for a cell.
 - Scores **rank**; they are not reachable goals. Training exactly on
   target with discrete sessions doesn't hold the score at 0: at
   `MEMORY_K = 2` it sawtooths between about −0.24 just after a session and

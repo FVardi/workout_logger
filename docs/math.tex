@@ -38,7 +38,7 @@
 \title{The training advisor: a specification of \code{advisor.py}}
 \author{}
 \date{Describes \code{src/training/advisor.py} against exercise dictionary
-version~10: 31 movements, 16 cells. October 2026.}
+version~12: 31 movements, 16 cells. January 2027.}
 
 \begin{document}
 \maketitle
@@ -162,7 +162,7 @@ hinge   & 2 & 3 & 5 \\
 push    & 2 & 7 & 9 \\
 pull    & 2 & 2 & 3 \\
 flexion & 1 & -- & -- \\
-brace   & -- & 3 & 4 \\
+brace   & 2 & -- & 3 \\
 engine  & 7 & -- & -- \\
 \bottomrule
 \end{tabular}
@@ -355,6 +355,52 @@ width $1/k$; a larger $k$ narrows it at the price of slower-reacting
 scores.
 
 %======================================================================
+\section{Recovery}\label{sec:recovery}
+
+The score $\sigma_c$ says how far cell $c$ is behind its target, and its
+memory is weeks long. Whether a pattern was trained \emph{yesterday} is a
+different question with a much shorter memory, so it gets its own timer,
+one per pattern:
+\[
+R_p(t) = \sum_{(t_i, s_i, x_i)} a_{s_i}\, E_{x_i,p}\; 2^{-(t - t_i)/h},
+\qquad a_\light = 0.5,\quad a_\hhr = a_\heavy = 1,\quad h = 2 \text{ days},
+\]
+summed over events with $t_i \le t$ (\code{RECOVERY\_LOAD},
+\code{RECOVERY\_HALF\_LIFE}). The \textbf{priority} of a cell is
+\[
+\pi_{(p,s)} = \sigma_{(p,s)} - R_p .
+\]
+
+\begin{enumerate}[nosep]
+\item \textbf{Adding and multiplying are the same choice.} Since
+  $\sigma = -\log(m/k)$, subtracting $R_p$ from the score equals
+  multiplying the EWMA by $e^{R_p}$. Multiplying the \emph{score} would
+  not work: $\sigma$ changes sign at the target, so a factor below $1$
+  would raise the priority of a cell that is ahead.
+\item \textbf{It never reorders styles within a pattern.} $R_p$ does not
+  depend on $s$, so $\pi_{(p,s)} - \pi_{(p,s')} = \sigma_{(p,s)} -
+  \sigma_{(p,s')}$. Recovery only moves the whole pattern relative to the
+  others. After a light day from equal EWMAs, heavy therefore still comes
+  before light, because light's own EWMA took the full increment.
+\item \textbf{It postpones, and does not count as training.} $R_p$ never
+  enters an EWMA, so no target is filled by it.
+\item \textbf{It is not a lock.} $R_p$ is finite, so a cell far enough
+  behind is suggested anyway.
+\end{enumerate}
+
+The day after a heavy day $R_p = 0.71$; after two days $0.5$, four days
+$0.25$, a week $0.09$.
+
+\begin{openitem}
+$a_s$ and $h$ are authored. They were compared in a closed-loop
+simulation, which shows spacing and balance; the simulated trainee does
+not get tired, so it says nothing about real recovery. A movement that
+loads two patterns is ranked by the recovery of the pattern it was
+suggested for only, so a hinge suggestion such as the dumbbell snatch can
+still load push soon after push.
+\end{openitem}
+
+%======================================================================
 \section{Choosing a movement for a cell}\label{sec:choose}
 
 \subsection{Stalest eligible movement}
@@ -388,8 +434,9 @@ categorical: it excludes cells, it does not lower their scores.
 which considers the $\heavy$ cells, or $\mathrm{mode} = \mathrm{workout}$,
 which considers the $\light$ and $\hhr$ cells together; \code{chosen} is
 $Q$. It returns, for every cell of those styles not excluded by the
-session rule, the pair (stalest eligible movement, score), sorted by
-score, highest first. Ties keep the order in which cells are listed:
+session rule, the pair (stalest eligible movement, priority
+$\pi_c$ from Section~\ref{sec:recovery}), sorted by priority, highest
+first. Among cells at $+\infty$, the smallest $R_p$ comes first. Remaining ties keep the order in which cells are listed:
 $\light$ before $\hhr$, then pattern alphabetically.
 
 Picking a movement does not change any score, since nothing has been
@@ -407,7 +454,9 @@ For each style $s$ that has cells, let
 M_s = \operatorname{median}\{ \sigma_c : c = (p, s) \in \Cell \}.
 \]
 The median rather than the mean, because a single never-trained cell
-scores $+\infty$ and would decide a mean on its own.
+scores $+\infty$ and would decide a mean on its own. This uses the scores
+$\sigma_c$, without recovery: recovery says when to repeat a pattern, not
+which style is behind.
 
 Rank the styles by $M_s$. Let $M_1$ be the largest, $M_2$ the second
 largest ($0$ if there is only one style). The verdict is:
@@ -437,13 +486,13 @@ has a meaning (half the target rate), but which multiples of it count as
 \section{Capacity}\label{sec:capacity}
 
 The weekly \textbf{demand} is the total target rate over all cells,
-$\sum_{(p,s) \in \Cell} r_s\, \omega_p$. With 6 light cells, 5 heavy and
+$\sum_{(p,s) \in \Cell} r_s\, \omega_p$. With 7 light cells, 4 heavy and
 5 hhr:
 \[
-\underbrace{6 \times 1}_{\light}
-+ \underbrace{5 \times 0.75}_{\heavy}
+\underbrace{7 \times 1}_{\light}
++ \underbrace{4 \times 0.75}_{\heavy}
 + \underbrace{5 \times 0.25}_{\hhr}
-= 6 + 3.75 + 1.25 = 11.0 \text{ per week.}
+= 7 + 3 + 1.25 = 11.25 \text{ per week.}
 \]
 Every logged movement supplies total weight $1$ to the cells of its
 style (Section~\ref{sec:E}), and an $\hhr$ movement supplies a further
@@ -454,9 +503,8 @@ to the light and hhr cells.
 \begin{openitem}
 The design notes give supply as ``roughly 12'' pieces a week, with no
 derivation. Counted as above it is 15 plus the hhr credit. The comparison
-that matters is per style: heavy demand is 3.75 a week against 3 heavy
-pieces, so the heavy cells stay on target only with help from the hhr
-credit, which the closed-loop simulation shows they get.
+that matters is per style: heavy demand is 3 a week, exactly the 3 heavy
+pieces, before any hhr credit.
 \end{openitem}
 
 %======================================================================
@@ -549,13 +597,21 @@ squat/heavy & 1.4702 & 0.3077 \\
 
 The other 11 cells have never been trained and score $+\infty$.
 
+\paragraph{Recovery.} Squat was trained heavy 14 and 3 days ago, at
+$\hhr$ with weight $0.5$ 10 days ago, and light 7 days ago:
+\[
+R_{\mathrm{squat}} = 2^{-7} + 0.5 \cdot 2^{-5} + 0.5 \cdot 2^{-3.5} + 2^{-1.5}
+= 0.4212, \qquad R_{\mathrm{push}} = 0.5 \cdot 2^{-5} = 0.0156.
+\]
+Squat/heavy's priority is therefore $0.3077 - 0.4212 = -0.1134$.
+
 Squat/heavy reads $0.31$ behind even though back squats came twice in two
 weeks, a little above the target of $0.75$ a week. The log starts on
 1 January, so the EWMA started from zero two weeks ago; it has not yet
 accumulated the history a steady trainee would have. See
 Section~\ref{sec:open}.
 
-\paragraph{\code{advise(heavy)}.} The three never-trained heavy cells come
+\paragraph{\code{advise(heavy)}.} The two never-trained heavy cells come
 first, in cell order, then the two trained ones:
 
 \begin{center}
@@ -563,11 +619,10 @@ first, in cell order, then the two trained ones:
 \toprule
 cell & suggested movement & score \\
 \midrule
-brace/heavy & suitcase carry & $+\infty$ \\
 hinge/heavy & deadlift       & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
-push/heavy  & strict press   & 2.6152 \\
-squat/heavy & front squat    & 0.3077 \\
+push/heavy  & strict press   & 2.5995 \\
+squat/heavy & front squat    & $-0.1134$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -617,9 +672,9 @@ it.
 \begin{openitem}
 \textbf{The hhr rule has exceptions.} A movement admissible at $\hhr$ is
 meant to be admissible at $\heavy$ too, since $\hhr$ means a heavy
-movement at reduced load. Three movements break this on purpose
-(kettlebell swing, devil's press, man maker): dumbbell and kettlebell
-conditioning movements have no heavy form anyone trains. It is a
+movement at reduced load. Five movements break this on purpose
+(kettlebell swing, devil's press, man maker, and the two carries): they
+are conditioning movements, not trained as heavy lifts. It is a
 guideline for authoring entries, not an invariant.
 \end{openitem}
 

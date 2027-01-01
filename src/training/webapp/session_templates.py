@@ -28,7 +28,7 @@ two separate pieces.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,9 @@ class SetSpec:
     distance: float | None = None
     duration_seconds: int | None = None
     scheme: str | None = None
+    # Where this set came in the piece as performed. Splitting into one block
+    # per style loses that order, and summarise() needs it back. Not stored.
+    position: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -86,8 +89,8 @@ def _group_into_blocks(
     and each style's internal set order.
     """
     by_style: dict[str, list[SetSpec]] = {}
-    for s in sets:
-        by_style.setdefault(s.style, []).append(s)
+    for position, s in enumerate(sets):
+        by_style.setdefault(s.style, []).append(replace(s, position=position))
     return [
         BlockSpec(style=style, structure=structure, time_cap_seconds=time_cap_seconds, sets=style_sets)
         for style, style_sets in by_style.items()
@@ -242,6 +245,8 @@ def pluralise(name: str) -> str:
         return lowered                      # double-unders, dips
     if lowered.endswith("y") and lowered[-2:-1] not in "aeiou":
         return lowered[:-1] + "ies"         # farmer's carry -> carries
+    if lowered.endswith(("ch", "sh", "x")):
+        return lowered + "es"               # dumbbell snatch -> snatches
     return lowered + "s"
 
 
@@ -331,12 +336,18 @@ def summarise(blocks: list[BlockSpec], names: dict[str, str]) -> str:
     change later.
     """
     structure = next((b.structure for b in blocks if b.structure), None)
+    # Back into performed order: blocks hold one style each, so a mixed-style
+    # piece arrives here with its rounds pulled apart, and without the rounds
+    # there is nothing to fold - every set would be written out.
+    specs = [s for b in blocks for s in b.sets]
+    if all(s.position is not None for s in specs):
+        specs.sort(key=lambda s: s.position)
     rows = [
         {
             "exercise_id": s.exercise_id, "reps": s.reps, "load": s.load,
             "distance": s.distance, "duration_seconds": s.duration_seconds, "side": None,
         }
-        for b in blocks for s in b.sets
+        for s in specs
     ]
     return summarise_sets(rows, structure, names)
 
@@ -380,6 +391,16 @@ def summarise_sets(sets: list[dict], structure: str | None, names: dict[str, str
     # merging a wave's five back squats into one description is right,
     # merging a bike that appears at the start and again at the end is not,
     # and consecutiveness is exactly what separates the two.
+    #
+    # An AMRAP's unfinished last round is one extra set of the first movement
+    # (expand_amrap), which would stop the rest from reading as a repeat. Set
+    # it aside and add it back at the end as "+ 3 push-ups".
+    partial = None
+    if structure and structure.startswith("AMRAP") and len(specs) >= 3:
+        rounds, last = [s.exercise_id for s in specs[:-1]], specs[-1]
+        if 1 < _cycle_length(rounds) < len(rounds) and last.exercise_id == rounds[0]:
+            partial, specs = last, specs[:-1]
+
     cycle = _cycle_length([s.exercise_id for s in specs])
     if cycle < len(specs):
         groups = [specs[position::cycle] for position in range(cycle)]
@@ -392,6 +413,8 @@ def summarise_sets(sets: list[dict], structure: str | None, names: dict[str, str
                 groups.append([spec])
 
     body = ", ".join(_describe(group, names) for group in groups)
+    if partial:
+        body += f", + {_describe([partial], names)}"
     return f"{structure}: {body}" if structure else body
 
 

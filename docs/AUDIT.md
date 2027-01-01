@@ -27,6 +27,15 @@ Preserved in git history, not reproduced here.
   to once/week. Chosen directly, not derived from a formula — still a
   free choice, just a different one. Revisit the same way if it stops
   feeling right once real logs exist.
+- **`RECOVERY_LOAD`, `RECOVERY_HALF_LIFE`** — free choices. Nine settings
+  were compared in `scripts/simulate_workouts.py`; the differences between
+  neighbours were small. The simulated trainee doesn't get tired, so the
+  comparison shows spacing and balance, not recovery.
+- **Cut: `STYLE_CREDIT`** (2026-12-27 to 2027-01-01) — EWMA credit between
+  all of a pattern's styles. It spaced patterns out, but at target rates
+  it covered 43% of heavy, 50% of light and 100% of hhr, and hhr work in
+  the simulated year fell from 1.6 to 1.0 pieces a week. Recovery does the
+  spacing without that.
 - **`HHR_CREDIT = 0.5`** — GUIDE.md gives both the reasoning (loaded
   conditioning trains work capacity, not maximal strength, so it
   partially but never fully substitutes for heavy) and the value

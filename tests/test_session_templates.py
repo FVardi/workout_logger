@@ -351,6 +351,30 @@ def test_summary_spans_a_mixed_style_piece():
     assert "back squats" in summary and "running" in summary
 
 
+MIXED = [
+    mv("running", "light", distance=400), mv("back_squat", "hhr", reps=8, load=60),
+    mv("air_squat", "light", reps=20), mv("thruster", "hhr", reps=9, load=43),
+]
+MIXED_ROUND = "running 400 m, 8 back squats @60, 20 air squats, 9 thrusters @43"
+
+
+@pytest.mark.parametrize("blocks,expected", [
+    (st.expand_rounds(5, MIXED), f"5 RFT: {MIXED_ROUND}"),
+    (st.expand_emom(12, MIXED), f"EMOM 12: {MIXED_ROUND}"),
+    (st.expand_amrap(840, MIXED, 4), f"AMRAP 14: {MIXED_ROUND}"),
+    (st.expand_amrap(840, MIXED[1:], 4, partial_reps=3),
+     "AMRAP 14: 8 back squats @60, 20 air squats, 9 thrusters @43, + 3 back squats @60"),
+    (st.expand_ladder([21, 15, 9], MIXED[1:]),
+     "21-15-9: back squats 21/15/9 @60, air squats 21/15/9, thrusters 21/15/9 @43"),
+])
+def test_mixed_style_workouts_summarise_one_round_in_performed_order(blocks, expected):
+    """Two movements in each style: storage pulls the rounds apart into one
+    block per style, which used to write every round out in full.
+    """
+    assert len(blocks) == 2
+    assert st.summarise(blocks, NAMES) == expected
+
+
 def test_distance_and_duration_read_name_first():
     """'running 400 m' rather than '400 m runnings' - the name isn't the
     thing being counted, so it isn't pluralised either.
@@ -373,6 +397,7 @@ def test_intervals_are_expressible_as_rounds():
     ("Burpee", "burpees"),
     ("Double-unders", "double-unders"),   # already plural
     ("Farmer's carry", "farmer's carries"),
+    ("Dumbbell snatch", "dumbbell snatches"),
     ("Thruster", "thrusters"),
 ])
 def test_pluralise(name, expected):

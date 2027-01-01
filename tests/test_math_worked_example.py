@@ -67,15 +67,20 @@ def test_squat_heavy_by_hand(dictionary, sets):
     assert stats.cell_ewma[("squat", "heavy")] == pytest.approx(by_hand)
 
 
+def test_recovery(dictionary, sets):
+    stats = advisor.build_log_stats(dictionary, sets, AS_OF)
+    assert stats.pattern_recovery == {
+        "squat": pytest.approx(0.4212, abs=5e-5), "push": pytest.approx(0.0156, abs=5e-5)}
+
+
 def test_advise_heavy(dictionary, sets):
     ranked = advisor.advise(dictionary, sets, AS_OF, "heavy")
     got = [(c.pattern, c.exercise.id, round(c.score, 4)) for c in ranked]
     assert got == [
-        ("brace", "suitcase_carry", math.inf),
         ("hinge", "deadlift", math.inf),
         ("pull", "strict_pull_up", math.inf),
-        ("push", "strict_press", 2.6152),
-        ("squat", "front_squat", 0.3077),
+        ("push", "strict_press", 2.5995),
+        ("squat", "front_squat", -0.1134),
     ]
 
 

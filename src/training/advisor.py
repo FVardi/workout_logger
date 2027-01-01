@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date as Date, datetime, timedelta
 from pathlib import Path
 from statistics import median
@@ -62,6 +62,24 @@ PATTERN_WEIGHT = {
 }
 
 HHR_CREDIT = 0.5  # toward the heavy cell's EWMA; lower only if priority shifts toward maximal strength
+
+# Recovery: a second, much shorter timer per PATTERN, separate from the
+# per-cell EWMA. Training a pattern lowers the score of every style of that
+# pattern by RECOVERY_LOAD[style done], fading with RECOVERY_HALF_LIFE days.
+#
+# It answers a different question than the EWMA. The EWMA is "how covered is
+# this cell against its target" and remembers weeks; this is "was this pattern
+# just trained" and is gone within a week. Because it never enters an EWMA it
+# postpones work without counting as it: light hinge never fills heavy's target.
+#
+# Because it is one number per pattern, it shifts all of that pattern's styles
+# equally and so can never change their order: after a light hinge day, heavy
+# hinge still comes before light hinge, whatever the values here are.
+#
+# Authored, not fitted. Subtracting from a log score is the same thing as
+# multiplying the EWMA by exp(recovery).
+RECOVERY_LOAD = {"light": 0.5, "hhr": 1.0, "heavy": 1.0}
+RECOVERY_HALF_LIFE = 2.0  # days
 
 # The EWMA's memory, in units of "target intervals" (dimensionless, shared
 # across every cell regardless of its own target rate): tau_cell = MEMORY_K
@@ -86,8 +104,8 @@ MEMORY_K = 2.0
 
 @dataclass(frozen=True)
 class AdvisorConfig:
-    """Everything above (TARGET_RATE, PATTERN_WEIGHT, HHR_CREDIT, MEMORY_K)
-    bundled into one overridable object, plus disabled_styles - a style a
+    """Everything above (TARGET_RATE, PATTERN_WEIGHT, HHR_CREDIT, MEMORY_K,
+    RECOVERY_LOAD, RECOVERY_HALF_LIFE) bundled into one overridable object, plus disabled_styles - a style a
     user has opted out of entirely (e.g. "no heavies"). DEFAULT_CONFIG below
     reproduces the module-level constants exactly, so every function that
     takes an optional `config` parameter behaves identically to before this
@@ -105,6 +123,8 @@ class AdvisorConfig:
     hhr_credit: float
     memory_k: float
     disabled_styles: frozenset[str] = frozenset()
+    recovery_load: dict[str, float] = field(default_factory=lambda: dict(RECOVERY_LOAD))
+    recovery_half_life: float = RECOVERY_HALF_LIFE
 
 
 DEFAULT_CONFIG = AdvisorConfig(
@@ -112,6 +132,8 @@ DEFAULT_CONFIG = AdvisorConfig(
     pattern_weight=dict(PATTERN_WEIGHT),
     hhr_credit=HHR_CREDIT,
     memory_k=MEMORY_K,
+    recovery_load=dict(RECOVERY_LOAD),
+    recovery_half_life=RECOVERY_HALF_LIFE,
     disabled_styles=frozenset(),
 )
 
@@ -206,6 +228,7 @@ class LogStats:
     cell_ewma: dict[tuple[str, str], float]               # (pattern, style) -> EWMA as of as_of
     cell_last_seen: dict[tuple[str, str], Date]            # (pattern, style) -> most recent literal exposure
     move_last_seen: dict[str, Date]                        # exercise_id -> most recent date logged
+    pattern_recovery: dict[str, float]                     # pattern -> what its cells' scores are lowered by
 
 
 def build_log_stats(
@@ -227,6 +250,7 @@ def build_log_stats(
     cell_last_seen: dict[tuple[str, str], Date] = {}
     # (pattern, style) -> [(date, weight), ...], unsorted until consumed below.
     increments: dict[tuple[str, str], list[tuple[Date, float]]] = {}
+    pattern_recovery: dict[str, float] = {}
 
     for d, style, exercise_id in sorted(events):
         ex = dictionary.exercises.get(exercise_id)
@@ -245,16 +269,17 @@ def build_log_stats(
                 cell_last_seen[key] = d
             increments.setdefault(key, []).append((d, weight))
 
-            # hhr credits HHR_CREDIT toward the heavy cell's own EWMA (never
-            # 1.0, never fully replaces fresh heavy work), decayed on
-            # heavy's own tau - a *separate* contribution from hhr's own
-            # cell, which still gets the full weight on its own clock.
-            # Deliberately does NOT update cell_last_seen[(pattern, heavy)]
-            # - "how long since you actually did this heavy" should reflect
-            # literal heavy-style exposure only.
+            # hhr credits HHR_CREDIT toward the *heavy* cell's EWMA (decayed
+            # on heavy's own tau). Deliberately does NOT update heavy's
+            # cell_last_seen: "how long since you actually did this heavy"
+            # should reflect literal heavy-style exposure only.
             if style == "hhr":
-                heavy_key = (pattern, "heavy")
-                increments.setdefault(heavy_key, []).append((d, config.hhr_credit * weight))
+                increments.setdefault((pattern, "heavy"), []).append((d, config.hhr_credit * weight))
+
+            pattern_recovery[pattern] = pattern_recovery.get(pattern, 0.0) + (
+                config.recovery_load.get(style, 0.0) * weight
+                * 0.5 ** ((as_of - d).days / config.recovery_half_life)
+            )
 
     cell_ewma: dict[tuple[str, str], float] = {}
     for pattern, style in admissible_cells(dictionary, config):
@@ -273,7 +298,7 @@ def build_log_stats(
 
     return LogStats(
         as_of=as_of, cell_ewma=cell_ewma, cell_last_seen=cell_last_seen,
-        move_last_seen=move_last_seen,
+        move_last_seen=move_last_seen, pattern_recovery=pattern_recovery,
     )
 
 
@@ -344,7 +369,8 @@ def score_cell(
     style: str,
     config: AdvisorConfig = DEFAULT_CONFIG,
 ) -> Candidate | None:
-    """Pure ewma_score() - no same-pattern penalty. Repeats are handled
+    """ewma_score() minus the pattern's recovery term (see RECOVERY_LOAD).
+    Repeats *within* a session are not scored at all but handled
     categorically upstream by candidate_cells(), which excludes a pattern
     entirely once it's been used earlier in the session, rather than
     scoring around it - see candidate_cells()'s docstring.
@@ -354,13 +380,15 @@ def score_cell(
         return None
 
     ewma = stats.cell_ewma.get((pattern, style), 0.0)
-    score = ewma_score(ewma, config.memory_k)
+    recovery = stats.pattern_recovery.get(pattern, 0.0)
+    score = ewma_score(ewma, config.memory_k) - recovery
 
     cell_last = stats.cell_last_seen.get((pattern, style))
     return Candidate(
         exercise=candidate, pattern=pattern, style=style, score=score,
         reasoning={
             "ewma": ewma,
+            "recovery": recovery,
             "cell_staleness_days": _days_between(stats.as_of, cell_last) if cell_last else None,
         },
     )
@@ -434,7 +462,9 @@ def advise(
             if c is not None:
                 candidates.append(c)
 
-    candidates.sort(key=lambda c: c.score, reverse=True)
+    # Never-trained cells all score +inf, recovery or not, so recovery also
+    # breaks ties: among them, the pattern trained longest ago comes first.
+    candidates.sort(key=lambda c: (-c.score, c.reasoning["recovery"]))
     return candidates
 
 
@@ -458,7 +488,9 @@ _LOG2 = math.log(2)
 def recommend(
     dictionary: Dictionary, sets: list[db.LoggedSet], day: Date, config: AdvisorConfig = DEFAULT_CONFIG,
 ) -> Verdict:
-    """Which style is most needed, comparing each style's admissible cells
+    """Which style is most needed. Uses coverage alone, without the recovery
+    term: that says when to repeat a pattern, not which style is behind.
+    Compares each style's admissible cells
     on the same log-score scale (already normalized - see ewma_score()).
 
     Aggregates by median, not mean: individual cell scores are now
