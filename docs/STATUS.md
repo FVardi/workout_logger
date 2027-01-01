@@ -9,7 +9,7 @@ parameter-review items: `docs/AUDIT.md`.
 
 Following GUIDE.md's build order, all four steps have a first draft:
 
-1. **Exercise dictionary** — `src/training/exercises.json`, version 12, 32
+1. **Exercise dictionary** — `src/training/exercises.json`, version 13, 32
    entries (31 movements plus `rest`) with authored `E` weights,
    admissible styles, laterality, implement. Seven patterns —
    `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/`engine`. Pruned from
@@ -314,13 +314,24 @@ that field.
   from 0.83 to 0.74 for hinge, 0.71 to 0.64 for squat, 0.72 to 0.60 for
   pull and 0.87 to 0.85 for push. Work per style is unchanged and every
   style still averages on target.
-- **Known limit:** push barely moves because many movements suggested for
-  another pattern also load it (thrusters, snatches). Recovery looks only
-  at the pattern a movement was suggested for.
 - **Mixed-style workout summaries** describe one round in performed order
   instead of writing out every round; an AMRAP's partial round reads
   "+ 3 push-ups". Summaries stored before this stay as they were until the
   piece is opened and saved again.
+
+## Contributions, targets, side recovery (2027-01-01, dictionary v13)
+
+- **`E` rows no longer sum to 1.** thruster and db_thruster: squat 0.8,
+  push 0.8. db_snatch and kb_snatch: hinge 0.8, push 0.4. devils_press:
+  hinge 0.7, push 0.7. man_maker: push 0.8, pull 0.6, squat 0.6, brace 0.3.
+- **Targets per pattern and week:** light 0.5, heavy 1, hhr 0.5.
+- **Recovery covers every pattern a movement loads**, both in its score and
+  in which movement a cell suggests.
+- **Simulated year** (three workout movements): next-session repeats are
+  0.66 hinge, 0.74 push, 0.64 squat, 0.69 pull. Without side recovery hinge
+  and push are both 0.83. The six multi-pattern movements are 88 of 624
+  pieces, so they don't crowd out the rest. Heavy averages on target,
+  light and hhr a bit ahead.
 
 ## Carries are workout movements (2026-12-28, dictionary v12)
 
@@ -335,8 +346,8 @@ that field.
 
 ## Tests
 
-244 tests across eight files, all offline (in-memory SQLite, no real log
-needed): `test_advisor.py` (38), `test_math_worked_example.py` (8),
+247 tests across eight files, all offline (in-memory SQLite, no real log
+needed): `test_advisor.py` (41), `test_math_worked_example.py` (8),
 `test_db.py` (16), `test_session_templates.py` (53),
 `test_user_config.py` (5), `test_webapp.py` (100),
 `test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
@@ -378,10 +389,10 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after the recovery timer (31
+Current report, regenerated after the new contributions and targets (31
 exercises, 16 cells): **all 31 exercises used**, and every cell's final
-score sits between −0.74 and −0.08, entirely on the "ahead" side. Demand is
-11.25/week against the design notes' ~12 supply (a figure with no
+score sits between −1.13 and −0.09, entirely on the "ahead" side. Demand is
+10.0/week against the design notes' ~12 supply (a figure with no
 derivation — see "Known open items").
 (The post-review-pass run, at 19
 exercises and 10.0/week, read −0.86 to −0.14; the pre-review-pass run read
@@ -391,7 +402,7 @@ the 60 days before the run date, so regenerating it moves the dates.
 **"Longest gaps at end of simulation"**: days since each admissible cell
 was literally last trained, sorted worst first — the direct check for
 whether the missing overdue clock lets anything visibly languish. Current
-run: worst gap is 9 days, on four `hhr` cells. A real improvement over the pre-review-pass run
+run: worst gap is 9 days. A real improvement over the pre-review-pass run
 (worst gap `brace/heavy` at 26 days) — mostly the six removed admissible
 cells taking pressure off the ones that remain, not a change to the
 no-clock mechanism itself. Re-check this table every time the simulation

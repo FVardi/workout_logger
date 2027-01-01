@@ -19,7 +19,8 @@ Preserved in git history, not reproduced here.
 
 ## Requirements-class (GUIDE.md says "trust these" — several were left open)
 
-- **`TARGET_RATE = {"light": 1.0, "heavy": 0.75, "hhr": 0.25}`** — revised
+- **`TARGET_RATE = {"light": 0.5, "heavy": 1.0, "hhr": 0.5}`** — set by the
+  user 2027-01-01. Before that `{1.0, 0.75, 0.25}`, revised
   in review from `{1.35, 0.50, 0.20}`. `hhr` was previously a range
   (0.15–0.25, "free choice") left at the midpoint; now pinned to `0.25`,
   the top of that range, deliberately. `heavy` raised from once-per-
@@ -27,6 +28,8 @@ Preserved in git history, not reproduced here.
   to once/week. Chosen directly, not derived from a formula — still a
   free choice, just a different one. Revisit the same way if it stops
   feeling right once real logs exist.
+- **Multi-pattern `E` rows** (six movements, dictionary v13) — free
+  choices, proposed by Claude when the sum-to-one rule was dropped.
 - **`RECOVERY_LOAD`, `RECOVERY_HALF_LIFE`** — free choices. Nine settings
   were compared in `scripts/simulate_workouts.py`; the differences between
   neighbours were small. The simulated trainee doesn't get tired, so the

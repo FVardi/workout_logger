@@ -49,7 +49,7 @@ from . import db
 DICT_PATH = Path(__file__).parent / "exercises.json"
 
 # --- Requirements: derived from stated goals. Trust these. (docs/GUIDE.md) ---
-TARGET_RATE = {"light": 1.0, "heavy": 0.75, "hhr": 0.25}  # /week/pattern
+TARGET_RATE = {"light": 0.5, "heavy": 1.0, "hhr": 0.5}  # /week/pattern
 
 # Per-pattern scaling on TARGET_RATE. All patterns at 1.0 - brace's old 0.25
 # discount is gone (see docs/AUDIT.md): it was reverse-engineered
@@ -340,17 +340,39 @@ def eligible_exercises(dictionary: Dictionary, pattern: str, style: str) -> list
     ]
 
 
+def movement_recovery(stats: LogStats, ex: Exercise, pattern: str) -> float:
+    """What `ex`'s score is lowered by when suggested for `pattern`: that
+    pattern's own recovery in full, plus the recovery of every other pattern
+    it loads, in proportion to how much it loads it. So the day after a
+    press, a thruster suggested for squat is held back by push as well.
+    """
+    return stats.pattern_recovery.get(pattern, 0.0) + _side_recovery(stats, ex, pattern)
+
+
+def _side_recovery(stats: LogStats, ex: Exercise, pattern: str) -> float:
+    return sum(w * stats.pattern_recovery.get(p, 0.0) for p, w in ex.E.items() if p != pattern)
+
+
 def stalest_candidate(dictionary: Dictionary, stats: LogStats, pattern: str, style: str) -> Exercise | None:
+    """The movement to suggest for a cell: the one gone longest without, where
+    days count for less while the *other* patterns it loads are recovering
+    (days * exp(-side recovery)). Day after a press, the squat cell prefers
+    a back squat over a slightly staler thruster.
+    """
     candidates = eligible_exercises(dictionary, pattern, style)
     if not candidates:
         return None
 
     def staleness(ex: Exercise) -> float:
         last = stats.move_last_seen.get(ex.id)
-        return math.inf if last is None else _days_between(stats.as_of, last)
+        if last is None:
+            return math.inf
+        return _days_between(stats.as_of, last) * math.exp(-_side_recovery(stats, ex, pattern))
 
-    # Ties broken by heavier pattern weight, then id, for determinism.
-    return max(candidates, key=lambda ex: (staleness(ex), ex.E.get(pattern, 0.0), ex.id))
+    # Never-done movements all tie at inf: the most rested first. Then the
+    # heavier pattern weight, then id, for determinism.
+    return max(candidates, key=lambda ex: (
+        staleness(ex), -_side_recovery(stats, ex, pattern), ex.E.get(pattern, 0.0), ex.id))
 
 
 @dataclass
@@ -369,7 +391,7 @@ def score_cell(
     style: str,
     config: AdvisorConfig = DEFAULT_CONFIG,
 ) -> Candidate | None:
-    """ewma_score() minus the pattern's recovery term (see RECOVERY_LOAD).
+    """ewma_score() minus the movement's recovery term (movement_recovery()).
     Repeats *within* a session are not scored at all but handled
     categorically upstream by candidate_cells(), which excludes a pattern
     entirely once it's been used earlier in the session, rather than
@@ -380,7 +402,7 @@ def score_cell(
         return None
 
     ewma = stats.cell_ewma.get((pattern, style), 0.0)
-    recovery = stats.pattern_recovery.get(pattern, 0.0)
+    recovery = movement_recovery(stats, candidate, pattern)
     score = ewma_score(ewma, config.memory_k) - recovery
 
     cell_last = stats.cell_last_seen.get((pattern, style))

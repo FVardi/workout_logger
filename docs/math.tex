@@ -38,7 +38,7 @@
 \title{The training advisor: a specification of \code{advisor.py}}
 \author{}
 \date{Describes \code{src/training/advisor.py} against exercise dictionary
-version~12: 31 movements, 16 cells. January 2027.}
+version~13: 31 movements, 16 cells. January 2027.}
 
 \begin{document}
 \maketitle
@@ -118,15 +118,16 @@ The dictionary (\code{exercises.json}) lists the set of
 Each movement $x$ carries two authored attributes:
 
 \begin{itemize}[nosep]
-\item a row of \textbf{pattern weights} $E_{x,p} \ge 0$ with
-  $\sum_{p} E_{x,p} = 1$;
+\item a row of \textbf{pattern weights} $0 \le E_{x,p} \le 1$;
 \item a set of \textbf{admissible styles} $A(x) \subseteq \Sty$.
 \end{itemize}
 
-The weights \emph{split} a movement between patterns and never duplicate
-it: a thruster is $E = 0.5$ squat $+ 0.5$ push, not $1$ of each. So one
-logged movement always contributes total weight $1$, however many
-patterns it touches. \code{rest} has an empty row ($E_{\mathrm{rest},p} =
+Each weight is judged on its own: how much the movement asks of that
+pattern, where $1$ means as much as a movement dedicated to it. A row
+need not sum to $1$. A thruster is $0.8$ squat and $0.8$ push, because it
+is hard on both, so one thruster covers more in total than one back
+squat. This does not make it rank higher: cells are ranked one at a time,
+and a movement is never credited for what else it would cover. \code{rest} has an empty row ($E_{\mathrm{rest},p} =
 0$ for all $p$); it lets interval work be written as movement rows and
 contributes nothing.
 
@@ -217,7 +218,7 @@ alongside each suggestion.
 
 Each style has a target rate in exposures per week,
 \[
-r_\light = 1, \qquad r_\heavy = 0.75, \qquad r_\hhr = 0.25,
+r_\light = 0.5, \qquad r_\heavy = 1, \qquad r_\hhr = 0.5,
 \]
 and each pattern a weight $\omega_p$, currently $1$ for every pattern.
 The target rate of cell $(p, s)$ in exposures per day is
@@ -238,9 +239,9 @@ $\omega_p = 1$:
 \toprule
 style & $r_s$ (per week) & target interval $1/\rho$ (days) & $\tau$ (days) \\
 \midrule
-$\light$ & 1.00 & 7.0  & 14.0 \\
-$\heavy$ & 0.75 & 9.3  & 18.7 \\
-$\hhr$   & 0.25 & 28.0 & 56.0 \\
+$\light$ & 0.50 & 14.0 & 28.0 \\
+$\heavy$ & 1.00 & 7.0  & 14.0 \\
+$\hhr$   & 0.50 & 14.0 & 28.0 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -366,19 +367,24 @@ R_p(t) = \sum_{(t_i, s_i, x_i)} a_{s_i}\, E_{x_i,p}\; 2^{-(t - t_i)/h},
 \qquad a_\light = 0.5,\quad a_\hhr = a_\heavy = 1,\quad h = 2 \text{ days},
 \]
 summed over events with $t_i \le t$ (\code{RECOVERY\_LOAD},
-\code{RECOVERY\_HALF\_LIFE}). The \textbf{priority} of a cell is
+\code{RECOVERY\_HALF\_LIFE}). The \textbf{priority} of a cell, when
+movement $x$ is suggested for it, is
 \[
-\pi_{(p,s)} = \sigma_{(p,s)} - R_p .
+\pi_{(p,s)} = \sigma_{(p,s)} - R_p - \underbrace{\sum_{q \ne p} E_{x,q}\, R_q}_{\text{side recovery } S_{x,p}} .
 \]
+The last term is zero for a movement that loads one pattern. The day
+after a press it holds back a thruster suggested for squat, and not a
+back squat.
 
 \begin{enumerate}[nosep]
 \item \textbf{Adding and multiplying are the same choice.} Since
-  $\sigma = -\log(m/k)$, subtracting $R_p$ from the score equals
-  multiplying the EWMA by $e^{R_p}$. Multiplying the \emph{score} would
+  $\sigma = -\log(m/k)$, subtracting $R$ from the score equals
+  multiplying the EWMA by $e^{R}$. Multiplying the \emph{score} would
   not work: $\sigma$ changes sign at the target, so a factor below $1$
   would raise the priority of a cell that is ahead.
-\item \textbf{It never reorders styles within a pattern.} $R_p$ does not
-  depend on $s$, so $\pi_{(p,s)} - \pi_{(p,s')} = \sigma_{(p,s)} -
+\item \textbf{It does not reorder styles within a pattern} when the
+  suggested movements load that pattern only. $R_p$ does not depend on
+  $s$, so then $\pi_{(p,s)} - \pi_{(p,s')} = \sigma_{(p,s)} -
   \sigma_{(p,s')}$. Recovery only moves the whole pattern relative to the
   others. After a light day from equal EWMAs, heavy therefore still comes
   before light, because light's own EWMA took the full increment.
@@ -394,10 +400,7 @@ $0.25$, a week $0.09$.
 \begin{openitem}
 $a_s$ and $h$ are authored. They were compared in a closed-loop
 simulation, which shows spacing and balance; the simulated trainee does
-not get tired, so it says nothing about real recovery. A movement that
-loads two patterns is ranked by the recovery of the pattern it was
-suggested for only, so a hinge suggestion such as the dumbbell snatch can
-still load push soon after push.
+not get tired, so it says nothing about real recovery.
 \end{openitem}
 
 %======================================================================
@@ -411,8 +414,14 @@ X_{p,s} = \{ x \in \Mov : E_{x,p} > 0,\; s \in A(x) \}.
 \]
 The \textbf{staleness} of a movement on day $t$ is the number of days
 since it was last logged at \emph{any} style, or $+\infty$ if never. The
-cell's suggested movement is the stalest eligible one; ties are broken by
-the larger $E_{x,p}$, then by the identifier (the lexicographically last
+cell's suggested movement is the one with the largest
+\[
+\text{staleness}(x) \cdot e^{-S_{x,p}},
+\]
+where $S_{x,p}$ is the side recovery from Section~\ref{sec:recovery}: days
+count for less while the other patterns it loads are recovering. The day
+after a press, squat therefore prefers a back squat to a slightly staler
+thruster. Ties are broken by the smaller $S_{x,p}$, then the larger $E_{x,p}$, then by the identifier (the lexicographically last
 wins, which is arbitrary but deterministic). Within a cell, this is what
 rotates movements; the score itself is a property of the cell, not of the
 movement.
@@ -489,22 +498,24 @@ The weekly \textbf{demand} is the total target rate over all cells,
 $\sum_{(p,s) \in \Cell} r_s\, \omega_p$. With 7 light cells, 4 heavy and
 5 hhr:
 \[
-\underbrace{7 \times 1}_{\light}
-+ \underbrace{4 \times 0.75}_{\heavy}
-+ \underbrace{5 \times 0.25}_{\hhr}
-= 7 + 3 + 1.25 = 11.25 \text{ per week.}
+\underbrace{7 \times 0.5}_{\light}
++ \underbrace{4 \times 1}_{\heavy}
++ \underbrace{5 \times 0.5}_{\hhr}
+= 3.5 + 4 + 2.5 = 10 \text{ per week.}
 \]
-Every logged movement supplies total weight $1$ to the cells of its
-style (Section~\ref{sec:E}), and an $\hhr$ movement supplies a further
-$\eta = 0.5$ to the heavy cells. Three sessions a week of one heavy piece
+Every logged movement supplies its row total $\sum_p E_{x,p}$ to the cells
+of its style (Section~\ref{sec:E}), which is $1$ for most movements and up
+to $2.3$ for the man maker. An $\hhr$ movement supplies a further
+$\eta = 0.5$ times that to the heavy cells. Three sessions a week of one heavy piece
 and four workout pieces is 15 pieces: 3 to the heavy cells directly, 12
 to the light and hhr cells.
 
 \begin{openitem}
 The design notes give supply as ``roughly 12'' pieces a week, with no
-derivation. Counted as above it is 15 plus the hhr credit. The comparison
-that matters is per style: heavy demand is 3 a week, exactly the 3 heavy
-pieces, before any hhr credit.
+derivation. Counted as above it is at least 15. The comparison
+that matters is per style: heavy demand is 4 a week against 3 heavy
+pieces. The gap is closed by the hhr credit and by heavy movements that
+load two patterns.
 \end{openitem}
 
 %======================================================================
@@ -550,7 +561,7 @@ day & movement & style & logged as \\
 \end{center}
 
 \paragraph{Events and increments.} Sixteen sets collapse to four events.
-Back squat is $E = 1$ squat; thruster is $0.5$ squat $+ 0.5$ push; air
+Back squat is $E = 1$ squat; thruster is $0.8$ squat and $0.8$ push; air
 squat is $1$ squat. The increments are:
 
 \begin{center}
@@ -558,26 +569,26 @@ squat is $1$ squat. The increments are:
 \toprule
 cell & increments $(t_i, w_i)$ & $\tau$ \\
 \midrule
-squat/heavy & (1 Jan, 1), \;(5 Jan, 0.25), \;(12 Jan, 1) & 18.67 \\
-push/heavy  & (5 Jan, 0.25) & 18.67 \\
-squat/hhr   & (5 Jan, 0.5) & 56 \\
-push/hhr    & (5 Jan, 0.5) & 56 \\
-squat/light & (8 Jan, 1) & 14 \\
+squat/heavy & (1 Jan, 1), \;(5 Jan, 0.4), \;(12 Jan, 1) & 14 \\
+push/heavy  & (5 Jan, 0.4) & 14 \\
+squat/hhr   & (5 Jan, 0.8) & 28 \\
+push/hhr    & (5 Jan, 0.8) & 28 \\
+squat/light & (8 Jan, 1) & 28 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The two $0.25$ increments to the heavy cells are the hhr credit:
-$\eta \times 0.5$ from the thruster.
+The two $0.4$ increments to the heavy cells are the hhr credit:
+$\eta \times 0.8$ from the thruster.
 
 \paragraph{EWMAs and scores.} For squat/heavy, the increments are 14, 10
 and 3 days old:
 \[
-m = 1 \cdot e^{-14/18.67} + 0.25\, e^{-10/18.67} + 1 \cdot e^{-3/18.67}
-= 0.4724 + 0.1463 + 0.8515 = 1.4702,
+m = 1 \cdot e^{-14/14} + 0.4\, e^{-10/14} + 1 \cdot e^{-3/14}
+= 0.3679 + 0.1958 + 0.8071 = 1.3708,
 \]
 \[
-\sigma = -\log(1.4702/2) = 0.3077.
+\sigma = -\log(1.3708/2) = 0.3777.
 \]
 The others follow in the same way:
 
@@ -586,11 +597,11 @@ The others follow in the same way:
 \toprule
 cell & $m$ & $\sigma$ \\
 \midrule
-push/heavy  & 0.1463 & 2.6152 \\
-squat/hhr   & 0.4182 & 1.5649 \\
-push/hhr    & 0.4182 & 1.5649 \\
-squat/light & 0.6065 & 1.1931 \\
-squat/heavy & 1.4702 & 0.3077 \\
+push/heavy  & 0.1958 & 2.3237 \\
+squat/hhr   & 0.5597 & 1.2734 \\
+push/hhr    & 0.5597 & 1.2734 \\
+squat/light & 0.7788 & 0.9431 \\
+squat/heavy & 1.3708 & 0.3777 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -598,15 +609,15 @@ squat/heavy & 1.4702 & 0.3077 \\
 The other 11 cells have never been trained and score $+\infty$.
 
 \paragraph{Recovery.} Squat was trained heavy 14 and 3 days ago, at
-$\hhr$ with weight $0.5$ 10 days ago, and light 7 days ago:
+$\hhr$ with weight $0.8$ 10 days ago, and light 7 days ago:
 \[
-R_{\mathrm{squat}} = 2^{-7} + 0.5 \cdot 2^{-5} + 0.5 \cdot 2^{-3.5} + 2^{-1.5}
-= 0.4212, \qquad R_{\mathrm{push}} = 0.5 \cdot 2^{-5} = 0.0156.
+R_{\mathrm{squat}} = 2^{-7} + 0.8 \cdot 2^{-5} + 0.5 \cdot 2^{-3.5} + 2^{-1.5}
+= 0.4306, \qquad R_{\mathrm{push}} = 0.8 \cdot 2^{-5} = 0.0250.
 \]
-Squat/heavy's priority is therefore $0.3077 - 0.4212 = -0.1134$.
+Squat/heavy's priority is therefore $0.3777 - 0.4306 = -0.0528$.
 
-Squat/heavy reads $0.31$ behind even though back squats came twice in two
-weeks, a little above the target of $0.75$ a week. The log starts on
+Squat/heavy reads $0.38$ behind even though back squats came twice in two
+weeks, which is the target of once a week. The log starts on
 1 January, so the EWMA started from zero two weeks ago; it has not yet
 accumulated the history a steady trainee would have. See
 Section~\ref{sec:open}.
@@ -621,8 +632,8 @@ cell & suggested movement & score \\
 \midrule
 hinge/heavy & deadlift       & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
-push/heavy  & strict press   & 2.5995 \\
-squat/heavy & front squat    & $-0.1134$ \\
+push/heavy  & strict press   & 2.2987 \\
+squat/heavy & front squat    & $-0.0528$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -651,7 +662,7 @@ Every number in this section is recomputed from the code by
 \textbf{No guarantee by a date.} A neglected cell's score rises by
 $1/\tau$ a day without bound (Section~\ref{sec:score}), so it eventually
 outranks everything. Nothing forces it to the top by any particular
-day: an $\hhr$ cell sitting at $0$ takes 39 days to reach $\log 2$. This
+day: an $\hhr$ cell sitting at $0$ takes 19 days to reach $\log 2$. This
 is a deliberate bet, to be checked against real logging.
 \end{openitem}
 

@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "patterns": [
     "hinge",
     "push",
@@ -64,8 +64,8 @@
         "hhr"
       ],
       "E": {
-        "squat": 0.5,
-        "push": 0.5
+        "squat": 0.8,
+        "push": 0.8
       }
     },
     {
@@ -265,8 +265,8 @@
         "hhr"
       ],
       "E": {
-        "hinge": 0.7,
-        "push": 0.3
+        "hinge": 0.8,
+        "push": 0.4
       }
     },
     {
@@ -279,8 +279,8 @@
         "hhr"
       ],
       "E": {
-        "hinge": 0.7,
-        "push": 0.3
+        "hinge": 0.8,
+        "push": 0.4
       }
     },
     {
@@ -293,8 +293,8 @@
         "hhr"
       ],
       "E": {
-        "squat": 0.5,
-        "push": 0.5
+        "squat": 0.8,
+        "push": 0.8
       }
     },
     {
@@ -320,8 +320,8 @@
         "hhr"
       ],
       "E": {
-        "hinge": 0.5,
-        "push": 0.5
+        "hinge": 0.7,
+        "push": 0.7
       }
     },
     {
@@ -333,10 +333,10 @@
         "hhr"
       ],
       "E": {
-        "push": 0.35,
-        "pull": 0.3,
-        "squat": 0.25,
-        "brace": 0.1
+        "push": 0.8,
+        "pull": 0.6,
+        "squat": 0.6,
+        "brace": 0.3
       }
     },
     {

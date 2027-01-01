@@ -99,9 +99,9 @@ def test_tau_scales_inversely_with_pattern_weight(monkeypatch):
     monkeypatch.setitem(advisor.DEFAULT_CONFIG.pattern_weight, "squat", 1.0)
     tau_full_weight = advisor.tau_cell("squat", "heavy")
     assert tau_quarter_weight == pytest.approx(4 * tau_full_weight)
-    # Also true across styles: hhr's target is smaller than light's, so its
+    # Also true across styles: light's target is smaller than heavy's, so its
     # memory is proportionally longer.
-    assert advisor.tau_cell("squat", "hhr") > advisor.tau_cell("squat", "light")
+    assert advisor.tau_cell("squat", "light") > advisor.tau_cell("squat", "heavy")
 
 
 def test_ewma_decays_by_the_exact_exponential_factor(dictionary, conn, user_id):
@@ -310,7 +310,7 @@ def test_unilateral_exposures_are_no_longer_tracked_in_log_stats(dictionary, con
 
 
 def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
-    assert dictionary.version == 12
+    assert dictionary.version == 13
     # 31 real movements plus `rest`, which carries an empty E so it's never
     # suggested and contributes no exposure - see test below. Was 19+rest
     # after the v10 prune; ten dumbbell/kettlebell/gymnastics movements were
@@ -579,3 +579,43 @@ def test_recovery_orders_never_trained_cells(dictionary, conn, user_id):
     ranked = advisor.advise(dictionary, db.fetch_sets(conn, user_id), today, "heavy")
     assert all(math.isinf(c.score) for c in ranked)
     assert ranked[-1].pattern == "hinge"
+
+
+def test_a_press_yesterday_holds_back_thrusters(dictionary, conn, user_id):
+    """Recovery looks at everything a movement loads, not only the pattern it
+    was suggested for. Here the thruster is the stalest heavy squat, but push
+    was pressed yesterday, so the squat cell offers the next one instead.
+    """
+    today = date(2026, 1, 15)
+    squats = [ex.id for ex in advisor.eligible_exercises(dictionary, "squat", "heavy")]
+    for exercise_id in squats:
+        days = 24 if exercise_id == "thruster" else 20 if exercise_id == "front_squat" else 12
+        log_heavy_set(conn, user_id, today - timedelta(days=days), exercise_id, dictionary.version)
+
+    def squat_pick():
+        ranked = advisor.advise(dictionary, db.fetch_sets(conn, user_id), today, "heavy")
+        return next(c for c in ranked if c.pattern == "squat")
+
+    assert squat_pick().exercise.id == "thruster"
+    log_heavy_set(conn, user_id, today - timedelta(days=1), "strict_press", dictionary.version)
+    assert squat_pick().exercise.id == "front_squat"
+
+
+def test_a_movement_is_held_back_by_every_pattern_it_loads(dictionary, conn, user_id):
+    today = date(2026, 1, 15)
+    log_heavy_set(conn, user_id, today, "strict_press", dictionary.version)
+    stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), today)
+    thruster, squat = dictionary.exercises["thruster"], dictionary.exercises["back_squat"]
+    assert advisor.movement_recovery(stats, squat, "squat") == 0
+    assert advisor.movement_recovery(stats, thruster, "squat") == pytest.approx(
+        thruster.E["push"] * advisor.RECOVERY_LOAD["heavy"])
+    assert advisor.movement_recovery(stats, thruster, "push") == pytest.approx(advisor.RECOVERY_LOAD["heavy"])
+
+
+def test_contributions_need_not_sum_to_one(dictionary):
+    """Each weight says how hard the movement is on that pattern by itself:
+    0 to 1, where 1 is as good as a movement dedicated to it.
+    """
+    for ex in dictionary.exercises.values():
+        assert all(0 < w <= 1 for w in ex.E.values()), ex.id
+    assert sum(dictionary.exercises["thruster"].E.values()) > 1

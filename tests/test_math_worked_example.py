@@ -44,11 +44,11 @@ def test_the_example_has_sixteen_sets(sets):
 def test_ewma_and_score_per_trained_cell(dictionary, sets):
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     expected = {
-        ("push", "heavy"): (0.1463, 2.6152),
-        ("push", "hhr"): (0.4182, 1.5649),
-        ("squat", "hhr"): (0.4182, 1.5649),
-        ("squat", "light"): (0.6065, 1.1931),
-        ("squat", "heavy"): (1.4702, 0.3077),
+        ("push", "heavy"): (0.1958, 2.3237),
+        ("push", "hhr"): (0.5597, 1.2734),
+        ("squat", "hhr"): (0.5597, 1.2734),
+        ("squat", "light"): (0.7788, 0.9431),
+        ("squat", "heavy"): (1.3708, 0.3777),
     }
     for cell, (m, sigma) in expected.items():
         assert stats.cell_ewma[cell] == pytest.approx(m, abs=5e-5), cell
@@ -61,8 +61,8 @@ def test_ewma_and_score_per_trained_cell(dictionary, sets):
 def test_squat_heavy_by_hand(dictionary, sets):
     """The one cell the document computes term by term."""
     tau = advisor.tau_cell("squat", "heavy")
-    assert tau == pytest.approx(18.6667, abs=1e-4)
-    by_hand = math.exp(-14 / tau) + 0.25 * math.exp(-10 / tau) + math.exp(-3 / tau)
+    assert tau == pytest.approx(14.0)
+    by_hand = math.exp(-14 / tau) + 0.4 * math.exp(-10 / tau) + math.exp(-3 / tau)
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     assert stats.cell_ewma[("squat", "heavy")] == pytest.approx(by_hand)
 
@@ -70,7 +70,7 @@ def test_squat_heavy_by_hand(dictionary, sets):
 def test_recovery(dictionary, sets):
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     assert stats.pattern_recovery == {
-        "squat": pytest.approx(0.4212, abs=5e-5), "push": pytest.approx(0.0156, abs=5e-5)}
+        "squat": pytest.approx(0.4306, abs=5e-5), "push": pytest.approx(0.0250, abs=5e-5)}
 
 
 def test_advise_heavy(dictionary, sets):
@@ -79,8 +79,8 @@ def test_advise_heavy(dictionary, sets):
     assert got == [
         ("hinge", "deadlift", math.inf),
         ("pull", "strict_pull_up", math.inf),
-        ("push", "strict_press", 2.5995),
-        ("squat", "front_squat", -0.1134),
+        ("push", "strict_press", 2.2987),
+        ("squat", "front_squat", -0.0528),
     ]
 
 

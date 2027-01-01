@@ -125,12 +125,9 @@ That objection is fatal to a general engine pattern, and survivable by a
 narrow one. `E[engine]` is restricted to exercises whose `E` row would
 otherwise be **empty** — running, biking, rowing, double-unders, burpees —
 i.e. movements that build no transferable movement pattern at all. Two
-things follow. First, `E`'s row-stochasticity is preserved: since no
-member carries any other pattern weight, nothing ever has to *split*
-credit between engine and a movement pattern, and a thruster keeps its
-full `{squat 0.5, push 0.5}` rather than being diluted to make room. That
-splitting problem is what rules engine out as a general pattern, since
-GUIDE.md's weights split volume and never duplicate it. Second, the
+things follow. First, no
+member carries any other pattern weight, so a thruster stays a squat and a
+push and is not also scored as engine work. Second, the
 aerobic-vs-anaerobic heterogeneity that leaves engine without a single
 archetype comes almost entirely from the mixed-modal work now excluded;
 what remains is homogeneous enough that "does more rowing improve your
@@ -151,12 +148,12 @@ hard piece, a long mixed session, or interspersed through easy riding.
 
 ## The authored matrix
 
-**E — exercise → pattern weights.** Rows sum to ≤ 1; the remainder is
-residual. Deliberately fuzzy: a squat clean is 0.5 hinge + 0.5 squat; a
-thruster 0.5 squat + 0.5 push; a clean & jerk 0.5 hinge + 0.3 push + 0.2
-squat. Row-stochasticity gives the invariant that every axis view
-reconciles to the same grand total — that's the unit test. Weights
-**split** volume, never duplicate it.
+**E — exercise → pattern weights.** Each weight says how much the
+movement asks of that pattern, 0 to 1, judged on its own: 1 is as much as a
+movement dedicated to it. Deliberately fuzzy. Rows don't have to sum to 1: a
+thruster is 0.8 squat and 0.8 push, because it is hard on both. (Until
+2027-01-01 rows split one unit between patterns, which kept volume totals
+consistent but made a thruster look half as useful as a squat.)
 
 **The governing rule for what goes in `E`.** `E[pattern]` means genuine
 adaptation-specific transfer: would doing more of this exercise measurably
@@ -211,7 +208,9 @@ after light, halving every 2 days. It postpones the pattern without
 counting as training it, so a light hinge day delays heavy hinge a little
 and never fills heavy's target. Every style of the pattern moves by the
 same amount, so heavy hinge still comes before light hinge afterwards. A
-soft push, not a lock. See `docs/math.tex`, "Recovery".
+soft push, not a lock. A movement that loads several patterns is held back
+by all of them: no thrusters the day after presses if another squat will
+do. See `docs/math.tex`, "Recovery".
 
 **hhr credits 0.5 toward the heavy cell.** This is not arbitrary. Loaded
 conditioning at 60–70% under fatigue trains work capacity and
@@ -426,9 +425,9 @@ Three classes, and they should be treated completely differently.
 
 | | value | why |
 |---|---|---|
-| target: light | 1.0 /week/pattern | revised in review; was 1.35 |
-| target: heavy | 0.75 | revised in review; was 0.50 (heavy once per fortnight) |
-| target: hhr | 0.25 | revised in review; was 0.15–0.25 free choice |
+| target: light | 0.5 /week/pattern | set 2027-01-01; was 1.0, 1.35 |
+| target: heavy | 1.0 | set 2027-01-01; was 0.75, 0.50 |
+| target: hhr | 0.5 | set 2027-01-01; was 0.25 |
 | total | 2.00 | goal: each pattern twice weekly, unchanged by the revision |
 | hhr → heavy credit | 0.5 | physiological reasoning above |
 | recovery load; half-life | 1.0 heavy/hhr, 0.5 light; 2 days | authored; compared in simulation |
@@ -470,7 +469,8 @@ cells removed from the admissible set), demand is 10.0/week against that
 same ~12 supply — about 17% slack, restored.** Adding the `pull`/`light`
 cell deliberately (ring rows and kipping pull-ups, 2026-10-29) raised it
 to **11.0/week, about 8% slack**; dropping heavy carries (2026-12-28) took
-it to 10.25/week, and `brace × light` (same day) to **11.25/week** — see `docs/STATUS.md`'s "Light-pull
+it to 10.25/week, and `brace × light` (same day) to 11.25/week. The rates set 2027-01-01 give **10.0/week**: 3.5 light, 4
+heavy, 2.5 hhr — see `docs/STATUS.md`'s "Light-pull
 pass".
 
 Two changes moved it in opposite directions and the second dominated.

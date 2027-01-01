@@ -139,8 +139,12 @@ Things that will otherwise be got wrong:
   `db_box_step_over` lost its `brace: 0.2` so it wouldn't become that
   cell's only server. `brace`/`light` exists on purpose too, served by the two
   carries.
-- **`TARGET_RATE = {"light": 1.0, "heavy": 0.75, "hhr": 0.25}`** — raised
-  from `{1.35, 0.50, 0.20}` in the same review pass. If you're computing
+- **`E` rows do not sum to 1** (since dictionary v13). Each weight is how
+  much the movement asks of that pattern, 0 to 1, judged on its own. Don't
+  normalise them. A movement is never ranked higher for covering more; its
+  other patterns only hold it back while they recover (`movement_recovery()`).
+- **`TARGET_RATE = {"light": 0.5, "heavy": 1.0, "hhr": 0.5}`** — set by the
+  user 2027-01-01, from `{1.0, 0.75, 0.25}` and `{1.35, 0.50, 0.20}` before. If you're computing
   capacity or interval numbers by hand, use the current values; anything
   citing `1.35`/`0.50`/`0.20` or a `12.31/week` demand figure is describing
   the pre-review-pass state.
@@ -169,7 +173,8 @@ Things that will otherwise be got wrong:
 - **Recovery is a separate short timer per pattern** (`RECOVERY_LOAD`,
   `RECOVERY_HALF_LIFE` = 2 days), subtracted from the score of every style
   of that pattern in `advise()`. It never enters an EWMA, and it is one
-  number per pattern so it can't reorder that pattern's styles. Don't make
+  number per pattern so it can't reorder that pattern's styles (a movement
+  that also loads other patterns is held back by those too). Don't make
   it per cell. `/coverage` and `recommend()` show coverage without it, so
   the Today and Coverage pages can show different numbers for a cell.
 - Scores **rank**; they are not reachable goals. Training exactly on
