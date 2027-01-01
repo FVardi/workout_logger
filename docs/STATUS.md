@@ -9,7 +9,7 @@ parameter-review items: `docs/AUDIT.md`.
 
 Following GUIDE.md's build order, all four steps have a first draft:
 
-1. **Exercise dictionary** — `src/training/exercises.json`, version 13, 32
+1. **Exercise dictionary** — `src/training/exercises.json`, version 14, 32
    entries (31 movements plus `rest`) with authored `E` weights,
    admissible styles, laterality, implement. Seven patterns —
    `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/`engine`. Pruned from
@@ -319,6 +319,17 @@ that field.
   "+ 3 push-ups". Summaries stored before this stay as they were until the
   piece is opened and saved again.
 
+## Brace becomes carry, light snatches are hinge only (2027-01-01, dictionary v14)
+
+- `brace` is renamed `carry` and holds only the two carries; man_maker lost
+  its 0.3. Logs store exercise ids, so old entries follow along.
+- `db_snatch` and `kb_snatch` are hinge 1.0, no push: the implement is too
+  light. A barbell snatch would be hinge plus some push, as Sherwood counts
+  snatches toward pressing (Linchpin ebook, pages 24 and 38). None is in
+  the dictionary yet.
+- **Simulated year** (three workout movements): next-session repeats are
+  0.56 hinge, 0.55 push, 0.62 squat, 0.62 pull; push was 0.72 before.
+
 ## Contributions, targets, side recovery (2027-01-01, dictionary v13)
 
 - **`E` rows no longer sum to 1.** thruster and db_thruster: squat 0.8,
@@ -347,8 +358,8 @@ that field.
 
 ## Tests
 
-247 tests across eight files, all offline (in-memory SQLite, no real log
-needed): `test_advisor.py` (41), `test_math_worked_example.py` (8),
+249 tests across eight files, all offline (in-memory SQLite, no real log
+needed): `test_advisor.py` (43), `test_math_worked_example.py` (8),
 `test_db.py` (16), `test_session_templates.py` (53),
 `test_user_config.py` (5), `test_webapp.py` (100),
 `test_llm_logging.py` (21: the note → pre-filled form → logged/skipped
@@ -390,9 +401,9 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after recovery got one strength (31
+Current report, regenerated after brace became carry (31
 exercises, 16 cells): **all 31 exercises used**, and final scores sit
-between −1.08 and +0.30. Demand is
+between −1.09 and +0.10. Demand is
 10.0/week against the design notes' ~12 supply (a figure with no
 derivation — see "Known open items").
 (The post-review-pass run, at 19

@@ -1,12 +1,12 @@
 {
-  "version": 13,
+  "version": 14,
   "patterns": [
     "hinge",
     "push",
     "squat",
     "pull",
     "flexion",
-    "brace",
+    "carry",
     "engine"
   ],
   "styles": [
@@ -153,7 +153,7 @@
         "hhr"
       ],
       "E": {
-        "brace": 1.0
+        "carry": 1.0
       }
     },
     {
@@ -265,8 +265,7 @@
         "hhr"
       ],
       "E": {
-        "hinge": 0.8,
-        "push": 0.4
+        "hinge": 1.0
       }
     },
     {
@@ -279,8 +278,7 @@
         "hhr"
       ],
       "E": {
-        "hinge": 0.8,
-        "push": 0.4
+        "hinge": 1.0
       }
     },
     {
@@ -335,8 +333,7 @@
       "E": {
         "push": 0.8,
         "pull": 0.6,
-        "squat": 0.6,
-        "brace": 0.3
+        "squat": 0.6
       }
     },
     {
@@ -362,7 +359,7 @@
         "hhr"
       ],
       "E": {
-        "brace": 1.0
+        "carry": 1.0
       }
     },
     {

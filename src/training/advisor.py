@@ -51,13 +51,13 @@ DICT_PATH = Path(__file__).parent / "exercises.json"
 # --- Requirements: derived from stated goals. Trust these. (docs/GUIDE.md) ---
 TARGET_RATE = {"light": 0.5, "heavy": 1.0, "hhr": 0.5}  # /week/pattern
 
-# Per-pattern scaling on TARGET_RATE. All patterns at 1.0 - brace's old 0.25
+# Per-pattern scaling on TARGET_RATE. All patterns at 1.0 - carry's (then brace's) old 0.25
 # discount is gone (see docs/AUDIT.md): it was reverse-engineered
 # to fit a capacity budget, not derived from how much bracing carries
-# incidentally in other lifts, and brace now targets at the same rate as
+# incidentally in other lifts, and carry now targets at the same rate as
 # every other pattern. See docs/GUIDE.md's "Capacity arithmetic".
 PATTERN_WEIGHT = {
-    "squat": 1.0, "hinge": 1.0, "push": 1.0, "pull": 1.0, "flexion": 1.0, "brace": 1.0,
+    "squat": 1.0, "hinge": 1.0, "push": 1.0, "pull": 1.0, "flexion": 1.0, "carry": 1.0,
     "engine": 1.0,
 }
 

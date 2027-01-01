@@ -73,7 +73,7 @@ Things that will otherwise be got wrong:
   limited to). This is a within-*session* hard rule about variety, a
   different thing from the cross-*session* overdue clock in the bullet
   above — don't conflate the two when someone says "no hard override."
-- **Seven patterns**: `squat`/`hinge`/`push`/`pull`/`flexion`/`brace`/
+- **Seven patterns**: `squat`/`hinge`/`push`/`pull`/`flexion`/`carry`/
   `engine`. `PATTERN_WEIGHT` is `1.0` for every pattern now, including
   `brace` — its old `0.25` discount is gone (it was never derived from
   anything about brace itself, just reverse-engineered to fit a capacity
@@ -135,10 +135,10 @@ Things that will otherwise be got wrong:
   count before and after adding a light-admissible exercise with a long
   `E` row. **`pull`/`light` now exists on purpose** (16 cells in all), served only
   by `ring_row` and `kipping_pull_up`; `test_pull_light_is_served_by_the_light_pulls_only`
-  pins that. There is no `brace`/`heavy` either: carries are workout-only, and
-  `db_box_step_over` lost its `brace: 0.2` so it wouldn't become that
-  cell's only server. `brace`/`light` exists on purpose too, served by the two
-  carries.
+  pins that. There is no `carry`/`heavy`: carries are workout-only. `carry` (called
+  `brace` until dictionary v14) holds the two carries and nothing else;
+  don't give other movements a carry share. `db_snatch`/`kb_snatch` are
+  hinge only, because the implement is too light to count as pressing.
 - **`E` rows do not sum to 1** (since dictionary v13). Each weight is how
   much the movement asks of that pattern, 0 to 1, judged on its own. Don't
   normalise them. A movement is never ranked higher for covering more; its

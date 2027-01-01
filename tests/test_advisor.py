@@ -189,15 +189,15 @@ def test_every_admissible_cell_has_an_eligible_exercise(dictionary):
 
 
 def test_carries_are_for_workouts_only(dictionary):
-    """No heavy carries, and so no brace/heavy cell at all. A movement with a
-    small brace share and heavy admissible would bring the cell back as its
+    """No heavy carries, and so no carry/heavy cell at all. A movement with a
+    small carry share and heavy admissible would bring the cell back as its
     only server and then be suggested most sessions - db_box_step_over did
-    exactly that at brace 0.2.
+    exactly that at 0.2, when this pattern was called brace.
     """
     for exercise_id in ("farmers_carry", "suitcase_carry"):
         assert dictionary.exercises[exercise_id].admissible_styles == ("light", "hhr")
-    assert ("brace", "light") in advisor.admissible_cells(dictionary)
-    assert ("brace", "heavy") not in advisor.admissible_cells(dictionary)
+    assert ("carry", "light") in advisor.admissible_cells(dictionary)
+    assert ("carry", "heavy") not in advisor.admissible_cells(dictionary)
 
 
 def test_pull_light_is_served_by_the_light_pulls_only(dictionary):
@@ -309,7 +309,7 @@ def test_unilateral_exposures_are_no_longer_tracked_in_log_stats(dictionary, con
 
 
 def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
-    assert dictionary.version == 13
+    assert dictionary.version == 14
     # 31 real movements plus `rest`, which carries an empty E so it's never
     # suggested and contributes no exposure - see test below. Was 19+rest
     # after the v10 prune; ten dumbbell/kettlebell/gymnastics movements were
@@ -318,7 +318,7 @@ def test_dictionary_v10_is_the_pruned_minimal_set(dictionary):
     # intended growth path - add on contact with reality, not speculatively.
     assert len(dictionary.exercises) == 32
     assert set(dictionary.patterns) == {
-        "hinge", "push", "squat", "pull", "flexion", "brace", "engine",
+        "hinge", "push", "squat", "pull", "flexion", "carry", "engine",
     }
 
 
@@ -440,7 +440,7 @@ def test_recommend_favours_the_neglected_style(dictionary, conn, user_id):
     today = date(2026, 1, 15)
     heavy_ex = {
         "squat": "back_squat", "hinge": "deadlift", "push": "strict_press",
-        "pull": "bent_over_row", "brace": "farmers_carry",
+        "pull": "bent_over_row", "carry": "farmers_carry",
     }
     hhr_ex = {**heavy_ex, "flexion": "toes_to_bar", "engine": "burpee"}
 
@@ -466,13 +466,13 @@ def test_recommend_does_not_favour_the_least_overshot_style(dictionary, conn, us
     light_ex = {
         "hinge": "deadlift", "push": "push_up", "squat": "air_squat",
         "pull": "strict_pull_up", "flexion": "toes_to_bar",
-        "brace": "farmers_carry", "engine": "running",
+        "carry": "farmers_carry", "engine": "running",
     }
     heavy_ex = {
         "hinge": "deadlift", "push": "strict_press", "squat": "back_squat",
         "pull": "bent_over_row",
     }
-    hhr_ex = {**heavy_ex, "brace": "farmers_carry", "flexion": "toes_to_bar", "engine": "burpee"}
+    hhr_ex = {**heavy_ex, "carry": "farmers_carry", "flexion": "toes_to_bar", "engine": "burpee"}
 
     for d in range(0, 42):
         day = today - timedelta(days=d)
@@ -616,3 +616,15 @@ def test_contributions_need_not_sum_to_one(dictionary):
     for ex in dictionary.exercises.values():
         assert all(0 < w <= 1 for w in ex.E.values()), ex.id
     assert sum(dictionary.exercises["thruster"].E.values()) > 1
+
+
+def test_light_implement_snatches_are_hinge_only(dictionary):
+    """Dumbbells and kettlebells are too light for the overhead part of a
+    snatch to count as pressing. A barbell snatch, if added, would load push.
+    """
+    for exercise_id in ("db_snatch", "kb_snatch"):
+        assert dictionary.exercises[exercise_id].E == {"hinge": 1.0}
+
+
+def test_carry_holds_the_carries_and_nothing_else(dictionary):
+    assert {ex.id for ex in dictionary.exercises.values() if "carry" in ex.E} == {"farmers_carry", "suitcase_carry"}

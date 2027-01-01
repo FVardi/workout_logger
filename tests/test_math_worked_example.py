@@ -77,7 +77,7 @@ def test_advise_heavy(dictionary, sets):
     ranked = advisor.advise(dictionary, sets, AS_OF, "heavy")
     got = [(c.pattern, c.exercise.id, round(c.score, 4)) for c in ranked]
     assert got == [
-        ("hinge", "deadlift", math.inf),
+        ("hinge", "kb_snatch", math.inf),
         ("pull", "strict_pull_up", math.inf),
         ("push", "strict_press", 2.2987),
         ("squat", "front_squat", -0.0970),

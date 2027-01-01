@@ -54,7 +54,7 @@ because deciding how much to do is the human's job.
 
 ## Axes
 
-**Patterns (7).** `squat`, `hinge`, `push`, `pull`, `flexion`, `brace`,
+**Patterns (7).** `squat`, `hinge`, `push`, `pull`, `flexion`, `carry`,
 `engine`.
 
 **Each pattern has an archetypal movement**, and the archetype is what the
@@ -68,8 +68,14 @@ be adjudicated at all:
 | `push` | strict press |
 | `pull` | strict pull-up |
 | `flexion` | toes-to-bar, V-up |
-| `brace` | — resisting movement under load; see below |
+| `carry` | farmer's carry |
 | `engine` | sustained monostructural output |
+
+**`brace` became `carry` (2027-01-01, dictionary v14).** In practice it
+held the two carries plus a small share of man makers, so it is now just
+the carries. Planks have no pattern until one is wanted; a future
+`extension` pattern for the back is possible. Text below and in the other
+docs that says `brace` is about this pattern under its old name.
 
 **Reversal: `midline` split into `flexion` and `brace`.** `midline` had no
 archetype, which is why its `E` weights were the least defensible in the

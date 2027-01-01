@@ -38,7 +38,7 @@
 \title{The training advisor: a specification of \code{advisor.py}}
 \author{}
 \date{Describes \code{src/training/advisor.py} against exercise dictionary
-version~13: 31 movements, 16 cells. January 2027.}
+version~14: 31 movements, 16 cells. January 2027.}
 
 \begin{document}
 \maketitle
@@ -72,7 +72,7 @@ below are per day unless stated as per week.
 The set of \textbf{patterns} is
 \[
 \Pat = \{\mathrm{squat}, \mathrm{hinge}, \mathrm{push}, \mathrm{pull},
-\mathrm{flexion}, \mathrm{brace}, \mathrm{engine}\}.
+\mathrm{flexion}, \mathrm{carry}, \mathrm{engine}\}.
 \]
 Each is defined by an archetype, which is what the movement weights in
 Section~\ref{sec:E} are judged against.
@@ -87,7 +87,7 @@ hinge   & deadlift \\
 push    & strict press \\
 pull    & strict pull-up \\
 flexion & toes-to-bar, V-up \\
-brace   & resisting movement under load: carries, planks \\
+carry   & loaded carries: farmer's carry, suitcase carry \\
 engine  & sustained monostructural output: running, rowing, biking \\
 \bottomrule
 \end{tabular}
@@ -163,7 +163,7 @@ hinge   & 2 & 3 & 5 \\
 push    & 2 & 7 & 9 \\
 pull    & 2 & 2 & 3 \\
 flexion & 1 & -- & -- \\
-brace   & 2 & -- & 3 \\
+carry   & 2 & -- & 2 \\
 engine  & 7 & -- & -- \\
 \bottomrule
 \end{tabular}
@@ -505,7 +505,7 @@ $\sum_{(p,s) \in \Cell} r_s\, \omega_p$. With 7 light cells, 4 heavy and
 \]
 Every logged movement supplies its row total $\sum_p E_{x,p}$ to the cells
 of its style (Section~\ref{sec:E}), which is $1$ for most movements and up
-to $2.3$ for the man maker. An $\hhr$ movement supplies a further
+to $2$ for the man maker. An $\hhr$ movement supplies a further
 $\eta = 0.5$ times that to the heavy cells. Three sessions a week of one heavy piece
 and four workout pieces is 15 pieces: 3 to the heavy cells directly, 12
 to the light and hhr cells.
@@ -630,7 +630,7 @@ first, in cell order, then the two trained ones:
 \toprule
 cell & suggested movement & score \\
 \midrule
-hinge/heavy & deadlift       & $+\infty$ \\
+hinge/heavy & kettlebell snatch & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
 push/heavy  & strict press   & 2.2987 \\
 squat/heavy & front squat    & $-0.0970$ \\
