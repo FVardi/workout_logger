@@ -327,9 +327,10 @@ that field.
 - **Targets per pattern and week:** light 0.5, heavy 1, hhr 0.5.
 - **Recovery covers every pattern a movement loads**, both in its score and
   in which movement a cell suggests.
+- **Recovery has one strength**, 1 at every style (light was 0.5).
 - **Simulated year** (three workout movements): next-session repeats are
-  0.66 hinge, 0.74 push, 0.64 squat, 0.69 pull. Without side recovery hinge
-  and push are both 0.83. The six multi-pattern movements are 88 of 624
+  0.66 hinge, 0.72 push, 0.62 squat, 0.62 pull. Without side recovery hinge
+  and push are both 0.83. The six multi-pattern movements are 83 of 624
   pieces, so they don't crowd out the rest. Heavy averages on target,
   light and hhr a bit ahead.
 
@@ -389,9 +390,9 @@ self-consistency check, not real data; 3 sessions/week, one heavy piece
 then four workout pieces), only its report format changed to show EWMA
 scores instead of deficits. Run `python -m training.simulate`.
 
-Current report, regenerated after the new contributions and targets (31
-exercises, 16 cells): **all 31 exercises used**, and every cell's final
-score sits between −1.13 and −0.09, entirely on the "ahead" side. Demand is
+Current report, regenerated after recovery got one strength (31
+exercises, 16 cells): **all 31 exercises used**, and final scores sit
+between −1.08 and +0.30. Demand is
 10.0/week against the design notes' ~12 supply (a figure with no
 derivation — see "Known open items").
 (The post-review-pass run, at 19
@@ -402,7 +403,7 @@ the 60 days before the run date, so regenerating it moves the dates.
 **"Longest gaps at end of simulation"**: days since each admissible cell
 was literally last trained, sorted worst first — the direct check for
 whether the missing overdue clock lets anything visibly languish. Current
-run: worst gap is 9 days. A real improvement over the pre-review-pass run
+run: worst gap is 12 days. A real improvement over the pre-review-pass run
 (worst gap `brace/heavy` at 26 days) — mostly the six removed admissible
 cells taking pressure off the ones that remain, not a change to the
 no-clock mechanism itself. Re-check this table every time the simulation

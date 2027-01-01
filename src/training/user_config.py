@@ -41,7 +41,6 @@ def build_config(settings: db.UserSettings) -> advisor.AdvisorConfig:
         target_rate=target_rate,
         pattern_weight=pattern_weight,
         hhr_credit=advisor.HHR_CREDIT,
-        recovery_load=dict(advisor.RECOVERY_LOAD),
         recovery_half_life=advisor.RECOVERY_HALF_LIFE,
         memory_k=advisor.MEMORY_K,
         disabled_styles=frozenset(settings.disabled_styles),

@@ -14,22 +14,22 @@ score = -log(ewma / MEMORY_K). 0 = exactly on target, positive = behind (grows w
 
 | pattern | style | score |
 |---|---|---:|
-| hinge | heavy | -0.09 |
-| pull | heavy | -0.18 |
-| push | light | -0.20 |
-| squat | hhr | -0.27 |
-| push | hhr | -0.33 |
-| squat | heavy | -0.39 |
-| pull | light | -0.40 |
-| hinge | hhr | -0.47 |
-| squat | light | -0.48 |
-| push | heavy | -0.49 |
-| hinge | light | -0.54 |
-| pull | hhr | -0.58 |
-| brace | light | -0.70 |
-| brace | hhr | -0.82 |
-| engine | light | -1.07 |
-| flexion | light | -1.13 |
+| pull | heavy | -0.03 |
+| push | light | -0.11 |
+| push | hhr | -0.27 |
+| squat | heavy | -0.30 |
+| hinge | heavy | -0.35 |
+| squat | hhr | -0.38 |
+| hinge | light | -0.41 |
+| push | heavy | -0.55 |
+| squat | light | -0.56 |
+| pull | hhr | -0.56 |
+| brace | hhr | -0.65 |
+| pull | light | -0.67 |
+| hinge | hhr | -0.69 |
+| brace | light | -0.74 |
+| flexion | light | -0.96 |
+| engine | light | -1.08 |
 
 ## Longest gaps at end of simulation
 
@@ -37,22 +37,22 @@ No hard overdue clock exists any more - a neglected cell's score grows without b
 
 | pattern | style | days since last touched |
 |---|---|---:|
-| pull | heavy | 9 |
-| push | light | 9 |
-| squat | hhr | 9 |
-| hinge | heavy | 5 |
-| pull | light | 5 |
-| squat | light | 5 |
-| brace | light | 2 |
-| engine | light | 2 |
-| hinge | hhr | 2 |
-| pull | hhr | 2 |
-| push | heavy | 2 |
-| brace | hhr | 0 |
-| flexion | light | 0 |
-| hinge | light | 0 |
-| push | hhr | 0 |
-| squat | heavy | 0 |
+| pull | heavy | 12 |
+| push | light | 12 |
+| hinge | light | 7 |
+| pull | hhr | 5 |
+| push | hhr | 5 |
+| squat | heavy | 5 |
+| brace | hhr | 2 |
+| flexion | light | 2 |
+| hinge | heavy | 2 |
+| pull | light | 2 |
+| squat | hhr | 2 |
+| brace | light | 0 |
+| engine | light | 0 |
+| hinge | hhr | 0 |
+| push | heavy | 0 |
+| squat | light | 0 |
 
 ## Movement variety
 
@@ -60,16 +60,16 @@ Top 10 most-picked exercises:
 
 | exercise | times picked |
 |---|---:|
-| Toes-to-bar | 14 |
-| Suitcase carry | 10 |
+| Toes-to-bar | 13 |
+| Suitcase carry | 9 |
+| Kettlebell swing | 9 |
 | Farmer's carry | 9 |
 | Air squat | 8 |
-| Kettlebell swing | 8 |
 | Strict pull-up | 7 |
 | Bent-over row | 7 |
 | Deadlift | 6 |
+| Ring row | 5 |
 | Push-up | 5 |
-| Ring row | 4 |
 
 ## Weekly recommend() verdicts
 

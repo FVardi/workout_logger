@@ -203,8 +203,8 @@ those aren't things to do. All three overhead press variants exist
 cross-product to enumerate, no impossible combinations.
 
 **Recovery is a second timer, per pattern.** Training a pattern lowers
-all its styles' scores for a few days: by 1.0 after heavy or hhr and 0.5
-after light, halving every 2 days. It postpones the pattern without
+all its styles' scores for a few days: by 1, whatever the style, halving
+every 2 days. It postpones the pattern without
 counting as training it, so a light hinge day delays heavy hinge a little
 and never fills heavy's target. Every style of the pattern moves by the
 same amount, so heavy hinge still comes before light hinge afterwards. A
@@ -430,7 +430,7 @@ Three classes, and they should be treated completely differently.
 | target: hhr | 0.5 | set 2027-01-01; was 0.25 |
 | total | 2.00 | goal: each pattern twice weekly, unchanged by the revision |
 | hhr → heavy credit | 0.5 | physiological reasoning above |
-| recovery load; half-life | 1.0 heavy/hhr, 0.5 light; 2 days | authored; compared in simulation |
+| recovery half-life (strength 1) | 2 days | authored; compared in simulation |
 | memory (`k`) | 2.0 target intervals | free choice, same footing as target:hhr; see the discrete-steady-state caveat in Scoring |
 
 `PATTERN_WEIGHT` is `1.0` for every pattern, including `brace` — its old

@@ -170,8 +170,8 @@ Things that will otherwise be got wrong:
   last-literally-trained date. No other credit crosses styles: a wider
   `STYLE_CREDIT` matrix was built and removed, because credit that lasts
   weeks replaces work instead of postponing it.
-- **Recovery is a separate short timer per pattern** (`RECOVERY_LOAD`,
-  `RECOVERY_HALF_LIFE` = 2 days), subtracted from the score of every style
+- **Recovery is a separate short timer per pattern** (1 after training
+  at any style, halving every `RECOVERY_HALF_LIFE` = 2 days), subtracted from the score of every style
   of that pattern in `advise()`. It never enters an EWMA, and it is one
   number per pattern so it can't reorder that pattern's styles (a movement
   that also loads other patterns is held back by those too). Don't make

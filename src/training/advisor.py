@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date as Date, datetime, timedelta
 from pathlib import Path
 from statistics import median
@@ -65,7 +65,9 @@ HHR_CREDIT = 0.5  # toward the heavy cell's EWMA; lower only if priority shifts 
 
 # Recovery: a second, much shorter timer per PATTERN, separate from the
 # per-cell EWMA. Training a pattern lowers the score of every style of that
-# pattern by RECOVERY_LOAD[style done], fading with RECOVERY_HALF_LIFE days.
+# pattern by 1 (times the movement's weight on it), halving every
+# RECOVERY_HALF_LIFE days. The same for every style: a light day counting half
+# was tried and dropped, as it changed little and cost a parameter.
 #
 # It answers a different question than the EWMA. The EWMA is "how covered is
 # this cell against its target" and remembers weeks; this is "was this pattern
@@ -78,7 +80,6 @@ HHR_CREDIT = 0.5  # toward the heavy cell's EWMA; lower only if priority shifts 
 #
 # Authored, not fitted. Subtracting from a log score is the same thing as
 # multiplying the EWMA by exp(recovery).
-RECOVERY_LOAD = {"light": 0.5, "hhr": 1.0, "heavy": 1.0}
 RECOVERY_HALF_LIFE = 2.0  # days
 
 # The EWMA's memory, in units of "target intervals" (dimensionless, shared
@@ -105,7 +106,7 @@ MEMORY_K = 2.0
 @dataclass(frozen=True)
 class AdvisorConfig:
     """Everything above (TARGET_RATE, PATTERN_WEIGHT, HHR_CREDIT, MEMORY_K,
-    RECOVERY_LOAD, RECOVERY_HALF_LIFE) bundled into one overridable object, plus disabled_styles - a style a
+    RECOVERY_HALF_LIFE) bundled into one overridable object, plus disabled_styles - a style a
     user has opted out of entirely (e.g. "no heavies"). DEFAULT_CONFIG below
     reproduces the module-level constants exactly, so every function that
     takes an optional `config` parameter behaves identically to before this
@@ -123,7 +124,6 @@ class AdvisorConfig:
     hhr_credit: float
     memory_k: float
     disabled_styles: frozenset[str] = frozenset()
-    recovery_load: dict[str, float] = field(default_factory=lambda: dict(RECOVERY_LOAD))
     recovery_half_life: float = RECOVERY_HALF_LIFE
 
 
@@ -132,7 +132,6 @@ DEFAULT_CONFIG = AdvisorConfig(
     pattern_weight=dict(PATTERN_WEIGHT),
     hhr_credit=HHR_CREDIT,
     memory_k=MEMORY_K,
-    recovery_load=dict(RECOVERY_LOAD),
     recovery_half_life=RECOVERY_HALF_LIFE,
     disabled_styles=frozenset(),
 )
@@ -277,8 +276,7 @@ def build_log_stats(
                 increments.setdefault((pattern, "heavy"), []).append((d, config.hhr_credit * weight))
 
             pattern_recovery[pattern] = pattern_recovery.get(pattern, 0.0) + (
-                config.recovery_load.get(style, 0.0) * weight
-                * 0.5 ** ((as_of - d).days / config.recovery_half_life)
+                weight * 0.5 ** ((as_of - d).days / config.recovery_half_life)
             )
 
     cell_ewma: dict[tuple[str, str], float] = {}

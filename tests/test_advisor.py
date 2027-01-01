@@ -1,4 +1,3 @@
-import dataclasses
 import math
 from dataclasses import fields
 from datetime import date, timedelta
@@ -489,7 +488,7 @@ def test_recommend_does_not_favour_the_least_overshot_style(dictionary, conn, us
     assert verdict.band == "no strong signal"
 
 
-# --- Recovery: the short per-pattern timer (RECOVERY_LOAD) --------------------
+# --- Recovery: the short per-pattern timer (RECOVERY_HALF_LIFE) --------------------
 
 def _hinge_history_on_target(conn, user_id, dictionary, until):
     """A year of hinge with every style at its own target rate."""
@@ -501,12 +500,12 @@ def _hinge_history_on_target(conn, user_id, dictionary, until):
         log_hhr_set(conn, user_id, until - timedelta(days=d), "kb_swing", dictionary.version)
 
 
-def _scores(dictionary, conn, user_id, day, config=advisor.DEFAULT_CONFIG):
+def _scores(dictionary, conn, user_id, day):
     sets = db.fetch_sets(conn, user_id)
     return {
         (c.pattern, c.style): c.score
         for mode in ("heavy", "workout")
-        for c in advisor.advise(dictionary, sets, day, mode, config=config)
+        for c in advisor.advise(dictionary, sets, day, mode)
     }
 
 
@@ -522,7 +521,7 @@ def test_recovery_lowers_the_whole_pattern_and_halves_every_half_life(dictionary
     for n in range(4):
         day = today + timedelta(days=n * half_life)
         stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), day)
-        assert stats.pattern_recovery == {"hinge": pytest.approx(advisor.RECOVERY_LOAD[done] / 2 ** n)}
+        assert stats.pattern_recovery == {"hinge": pytest.approx(1 / 2 ** n)}
 
 
 def test_recovery_does_not_count_as_training(dictionary, conn, user_id):
@@ -551,10 +550,9 @@ def test_recovery_never_reorders_styles_within_a_pattern(dictionary, conn, user_
     today = date(2026, 1, 15)
     _hinge_history_on_target(conn, user_id, dictionary, today)
     log_heavy_set(conn, user_id, today, "deadlift", dictionary.version)
-    off = dataclasses.replace(advisor.DEFAULT_CONFIG, recovery_load={})
     with_it = _scores(dictionary, conn, user_id, today)
-    without = _scores(dictionary, conn, user_id, today, off)
-    gaps = {s: without["hinge", s] - with_it["hinge", s] for s in ("light", "heavy", "hhr")}
+    stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), today)
+    gaps = {s: advisor.ewma_score(stats.cell_ewma["hinge", s]) - with_it["hinge", s] for s in ("light", "heavy", "hhr")}
     assert len({round(g, 9) for g in gaps.values()}) == 1 and gaps["light"] > 0
 
 
@@ -607,9 +605,8 @@ def test_a_movement_is_held_back_by_every_pattern_it_loads(dictionary, conn, use
     stats = advisor.build_log_stats(dictionary, db.fetch_sets(conn, user_id), today)
     thruster, squat = dictionary.exercises["thruster"], dictionary.exercises["back_squat"]
     assert advisor.movement_recovery(stats, squat, "squat") == 0
-    assert advisor.movement_recovery(stats, thruster, "squat") == pytest.approx(
-        thruster.E["push"] * advisor.RECOVERY_LOAD["heavy"])
-    assert advisor.movement_recovery(stats, thruster, "push") == pytest.approx(advisor.RECOVERY_LOAD["heavy"])
+    assert advisor.movement_recovery(stats, thruster, "squat") == pytest.approx(thruster.E["push"])
+    assert advisor.movement_recovery(stats, thruster, "push") == pytest.approx(1)
 
 
 def test_contributions_need_not_sum_to_one(dictionary):

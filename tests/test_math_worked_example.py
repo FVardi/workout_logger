@@ -70,7 +70,7 @@ def test_squat_heavy_by_hand(dictionary, sets):
 def test_recovery(dictionary, sets):
     stats = advisor.build_log_stats(dictionary, sets, AS_OF)
     assert stats.pattern_recovery == {
-        "squat": pytest.approx(0.4306, abs=5e-5), "push": pytest.approx(0.0250, abs=5e-5)}
+        "squat": pytest.approx(0.4748, abs=5e-5), "push": pytest.approx(0.0250, abs=5e-5)}
 
 
 def test_advise_heavy(dictionary, sets):
@@ -80,7 +80,7 @@ def test_advise_heavy(dictionary, sets):
         ("hinge", "deadlift", math.inf),
         ("pull", "strict_pull_up", math.inf),
         ("push", "strict_press", 2.2987),
-        ("squat", "front_squat", -0.0528),
+        ("squat", "front_squat", -0.0970),
     ]
 
 

@@ -363,11 +363,11 @@ memory is weeks long. Whether a pattern was trained \emph{yesterday} is a
 different question with a much shorter memory, so it gets its own timer,
 one per pattern:
 \[
-R_p(t) = \sum_{(t_i, s_i, x_i)} a_{s_i}\, E_{x_i,p}\; 2^{-(t - t_i)/h},
-\qquad a_\light = 0.5,\quad a_\hhr = a_\heavy = 1,\quad h = 2 \text{ days},
+R_p(t) = \sum_{(t_i, s_i, x_i)} E_{x_i,p}\; 2^{-(t - t_i)/h},
+\qquad h = 2 \text{ days},
 \]
-summed over events with $t_i \le t$ (\code{RECOVERY\_LOAD},
-\code{RECOVERY\_HALF\_LIFE}). The \textbf{priority} of a cell, when
+summed over events with $t_i \le t$ (\code{RECOVERY\_HALF\_LIFE}), whatever
+their style. The \textbf{priority} of a cell, when
 movement $x$ is suggested for it, is
 \[
 \pi_{(p,s)} = \sigma_{(p,s)} - R_p - \underbrace{\sum_{q \ne p} E_{x,q}\, R_q}_{\text{side recovery } S_{x,p}} .
@@ -394,11 +394,11 @@ back squat.
   behind is suggested anyway.
 \end{enumerate}
 
-The day after a heavy day $R_p = 0.71$; after two days $0.5$, four days
+The day after training a pattern $R_p = 0.71$; after two days $0.5$, four days
 $0.25$, a week $0.09$.
 
 \begin{openitem}
-$a_s$ and $h$ are authored. They were compared in a closed-loop
+$h$ is authored, and so is the strength of $1$. They were compared in a closed-loop
 simulation, which shows spacing and balance; the simulated trainee does
 not get tired, so it says nothing about real recovery.
 \end{openitem}
@@ -611,10 +611,10 @@ The other 11 cells have never been trained and score $+\infty$.
 \paragraph{Recovery.} Squat was trained heavy 14 and 3 days ago, at
 $\hhr$ with weight $0.8$ 10 days ago, and light 7 days ago:
 \[
-R_{\mathrm{squat}} = 2^{-7} + 0.8 \cdot 2^{-5} + 0.5 \cdot 2^{-3.5} + 2^{-1.5}
-= 0.4306, \qquad R_{\mathrm{push}} = 0.8 \cdot 2^{-5} = 0.0250.
+R_{\mathrm{squat}} = 2^{-7} + 0.8 \cdot 2^{-5} + 2^{-3.5} + 2^{-1.5}
+= 0.4748, \qquad R_{\mathrm{push}} = 0.8 \cdot 2^{-5} = 0.0250.
 \]
-Squat/heavy's priority is therefore $0.3777 - 0.4306 = -0.0528$.
+Squat/heavy's priority is therefore $0.3777 - 0.4748 = -0.0970$.
 
 Squat/heavy reads $0.38$ behind even though back squats came twice in two
 weeks, which is the target of once a week. The log starts on
@@ -633,7 +633,7 @@ cell & suggested movement & score \\
 hinge/heavy & deadlift       & $+\infty$ \\
 pull/heavy  & strict pull-up & $+\infty$ \\
 push/heavy  & strict press   & 2.2987 \\
-squat/heavy & front squat    & $-0.0528$ \\
+squat/heavy & front squat    & $-0.0970$ \\
 \bottomrule
 \end{tabular}
 \end{center}
